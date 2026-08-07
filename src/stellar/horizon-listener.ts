@@ -1,16 +1,18 @@
 /**
  * Horizon payment listener — independent on-chain confirmation.
  *
- * Grows into: Deliverable 3 (donation traceability ledger: this stream is
- * the ledger's on-chain input) and Deliverable 5 (public traceability pages:
- * the same records rendered publicly with Stellar Expert links).
+ * Grows into: Deliverable 2 (Stellar transaction layer + donation
+ * traceability ledger: this stream is the ledger's on-chain input) and
+ * Deliverable 4 (public traceability pages: the same records rendered
+ * publicly with Stellar Expert links).
  *
  * Role in the architecture: this listener is OUR read of the public ledger,
- * deliberately independent of Bridge's API. The moment funds touch the
- * public ledger — whichever custody vendor put them there — this pipeline
- * observes, filters, and binds them. That Bridge-independence is a stated
- * mitigation under "Bridge dependency status" in README.md and
- * ARCHITECTURE.md.
+ * deliberately independent of any partner's API. Every wallet in the target
+ * architecture is a native Stellar account and every Foundation → organizer
+ * transfer a native Stellar payment we construct and submit ourselves
+ * (memo = donationId), so everything this listener traces is public-ledger
+ * truth by construction; the fiat-edge legs (on-ramp delivery) are
+ * additionally correlated through the edge provider's transfer records.
  *
  * Structure: `mapPaymentRecord` is a pure function tested offline against
  * fixture Horizon records; `createHorizonListener` wires it to a live
@@ -56,8 +58,8 @@ export type StellarNetwork = "testnet" | "public";
 /** A payment on the public ledger, bound (where possible) to a donation. */
 export interface TracedPayment {
   /** Decoded from an `oc:<donationId>` text memo; null when the payment
-   *  carries no such memo (e.g. Bridge-constructed transactions — those are
-   *  correlated through Bridge transfer records instead). */
+   *  carries no such memo (e.g. on-ramp delivery legs constructed by the
+   *  fiat-edge provider — correlated through its transfer records instead). */
   donationId: string | null;
   asset: TrackedAsset;
   from: string;

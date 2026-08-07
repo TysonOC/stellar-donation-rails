@@ -1,9 +1,11 @@
 /**
  * Donation memo convention — `oc:<donationId>` in a Stellar text memo.
  *
- * Grows into: Deliverable 3 (donation traceability ledger) and Deliverable 5
- * (public traceability pages). The memo is what binds a donation record to
- * its on-chain transaction, so this codec is deliberately strict:
+ * Grows into: Deliverable 2 (Stellar transaction layer + donation
+ * traceability ledger) and Deliverable 4 (public traceability pages). The
+ * memo binds a donation record to its on-chain transaction — every
+ * Foundation → organizer payment we construct carries one — so this codec
+ * is deliberately strict:
  *
  * - Stellar text memos hold at most 28 BYTES (not characters). Encoding is
  *   guarded on UTF-8 byte length, so multi-byte identifiers cannot silently
@@ -11,9 +13,11 @@
  * - Decoding never guesses: anything that is not exactly `oc:<non-empty id>`
  *   within the byte limit is reported as such, not coerced.
  *
- * This convention is Bridge-independent. It applies to transactions we
- * construct ourselves; payments that arrive without an `oc:` memo are
- * correlated through Bridge transfer records instead (see ARCHITECTURE.md).
+ * This convention is partner-independent. It applies to every transaction
+ * we construct and submit ourselves (all wallet-to-wallet payments);
+ * payments that arrive without an `oc:` memo — e.g. the on-ramp delivery
+ * leg constructed by the fiat-edge provider — are correlated through that
+ * provider's transfer records instead (see ARCHITECTURE.md).
  */
 
 export const MEMO_PREFIX = "oc:";

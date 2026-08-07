@@ -1,8 +1,9 @@
 /**
  * Stripe webhook intake — signature verification + event parsing.
  *
- * Grows into: Deliverable 1 (Stripe → Bridge donation on-ramp: fiat in,
- * EURC/USDC settlement). This stub is the webhook edge of that deliverable:
+ * Grows into: Deliverable 1 (fiat donation rail: Stripe checkout → EUR →
+ * EURC on Stellar, delivered to the Foundation's own Stellar address).
+ * This stub is the webhook edge of that deliverable:
  * it verifies Stripe's `Stripe-Signature` header and turns a
  * `checkout.session.completed` payload into a typed `DonationEvent`.
  *

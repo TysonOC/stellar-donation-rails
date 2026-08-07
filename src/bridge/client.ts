@@ -2,9 +2,17 @@
  * Bridge API client — typed request/response layer for the two sandbox calls
  * the on-ramp needs first: create a virtual account, read a transfer's status.
  *
- * Grows into: Deliverable 1 (Stripe → Bridge donation on-ramp) and
- * Deliverable 2 (segregated initiative wallets: organizer onboarding via
- * Bridge — KYB endpoints land here).
+ * Bridge's role is deliberately narrow: the two FIAT EDGES only. Custody is
+ * NOT Bridge — Bridge confirmed in writing (2026-08-04) that it cannot
+ * custody Stellar wallets; custody is Privy self-custodial wallets owned by
+ * the foundations themselves (src/privy/). Both Bridge legs are pending
+ * Bridge's written confirmation; the named fallback is Circle Mint, EURC's
+ * institutional issuer.
+ *
+ * Grows into: Deliverable 1 (on-ramp: EUR → EURC on Stellar, delivered to
+ * the Foundation's own external Privy wallet address) and Deliverable 5
+ * (off-ramp: Stellar-source EURC → EUR SEPA to a KYB'd foundation's
+ * verified IBAN, foundation-approved).
  *
  * Design constraints, stated so reviewers can hold us to them:
  * - Plain `fetch`, injected — tests run offline against fixture JSON; the
@@ -78,7 +86,7 @@ export interface CreateVirtualAccountParams {
 export interface BridgeClientConfig {
   /** From BRIDGE_API_KEY. Never hardcoded, never logged. */
   apiKey: string;
-  /** Defaults to the Bridge sandbox. Production URL arrives with D7. */
+  /** Defaults to the Bridge sandbox. Production URL arrives with D6. */
   baseUrl?: string;
   /** Injected transport; defaults to global fetch. Tests pass a mock. */
   fetchImpl?: typeof fetch;

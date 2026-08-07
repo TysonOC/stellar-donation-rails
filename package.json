@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "Stellar donation rails for the OpenCharities platform — SCF Build submission repository. Pre-build: integration stubs + architecture docs; Stellar code lands tranche by tranche.",
-  "license": "Apache-2.0",
+  "license": "MIT",
   "type": "module",
   "scripts": {
     "test": "vitest run",

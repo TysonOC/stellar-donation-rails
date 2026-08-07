@@ -2,238 +2,220 @@
 
 ![Status: Pre-build](https://img.shields.io/badge/Status-Pre--build-orange)
 ![Network: Testnet-target](https://img.shields.io/badge/Network-Testnet--target-blue)
-![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue)
 ![SCF: Build submission](https://img.shields.io/badge/SCF-Build_submission-black)
 
-## What is this
-
-The Stellar rails for an existing donation platform. OpenCharities
-([opencharities.com](https://opencharities.com)) is a proof-verified giving
-platform whose first donation rail is already built and e2e-tested in sandbox
-on other infrastructure (Globadyme → Monerium → Gnosis Safe on Polygon); this
-repository is where that rail — fiat collection through stablecoin settlement
-to milestone-based disbursement — is rebuilt on Stellar for the SCF Build.
+End-to-end traceable donation infrastructure for OpenCharities
+([opencharities.com](https://opencharities.com)). Donors give in fiat; every
+euro moves as EURC on Stellar; the blockchain is invisible to donors and
+charities alike. OpenCharities' first donation rail is already built and
+e2e-tested in sandbox on other infrastructure (Globadyme → Monerium → Gnosis
+Safe on Polygon); this repository is where that rail — fiat collection
+through stablecoin settlement to foundation-approved payout — is rebuilt on
+Stellar for the SCF Build.
 
 The repository was created for the SCF submission: what exists today is the
-architecture documentation and three typed, tested integration stubs; the
-Stellar code lands here tranche by tranche, with evidence appended per
-deliverable. Nothing here implies a working Stellar rail that does not exist
-yet; the badges state the current status.
+documentation and typed, tested integration stubs; the Stellar code lands
+here tranche by tranche, with evidence appended per deliverable. Nothing
+here implies a working Stellar rail that does not exist yet; the badges
+state the current status.
 
 **Team:** the same two-person founding team — Thijs van Holthuijsen
-(product/engineering) and Jelle (regulatory/MiCAR) — built and e2e-tested the
-current Globadyme/Monerium/Gnosis rail.
+(product/engineering) and Jelle (regulatory/MiCAR) — built and e2e-tested
+the current rail.
 
-## Why it exists
+**Docs index**
 
-**The problem:** donation traceability dies at the bank transfer. A donor
-gives, the money enters a charity's bank account, and every hop after that —
-which project, which supplier, which outcome — is invisible and unverifiable.
-Proof of impact is exactly the part the current rails cannot carry.
-
-**Why Stellar:**
-
-- **EURC/USDC settlement** — donations settle in regulated, fiat-backed
-  stablecoins with sub-cent fees and ~5 second finality, so a €5 gift and a
-  €50k transfer cost effectively the same.
-- **Stellar Expert public verifiability** — every on-chain hop is openable by
-  anyone, no OpenCharities account required.
-- **SDP compatibility** — the per-organizer wallet model is deliberately
-  compatible with the Stellar Disbursement Platform as initiative counts and
-  payout geographies grow.
-- **Anchor off-ramps** — the anchor network plus Bridge off-ramp paths (card
-  spend, local rails; D6) extend reach to organizers where card
-  infrastructure alone does not.
-
-What this adds that existing Stellar giving and disbursement projects do not:
-fiat-invisible donor UX plus milestone-gated disbursement plus public
-per-initiative trace pages, operated by an existing platform with signed
-charities.
-
-## Core principles
-
-Quoted verbatim from [ARCHITECTURE.md](ARCHITECTURE.md#principles), which is
-the single source for these:
-
-> - **Invisible blockchain.** The donor pays fiat; conversion to EURC/USDC
->   happens silently; the recipient sees local currency or a stablecoin
->   balance. No donor or organizer touches a wallet, seed phrase, gas, or the
->   word "crypto." The flow is invisible; the ecosystem choice is not — the
->   platform openly builds on and credits Stellar.
-> - **Custody with a regulated third party — deliberate, not a compromise.**
->   Outsourcing custody keeps MiCAR CASP registration, an EMI licence,
->   fund-safeguarding obligations, and direct KYC/AML liability off
->   OpenCharities (decision locked 2026-07-09).
-> - **Genuine on-chain footprint.** Traceability is only claimed where a real
->   public-ledger transaction exists. Any hop not yet confirmed to be public is
->   marked pending in this document, not asserted.
-> - **No own stablecoin, ever.** Donations settle in existing stablecoins
->   (EURC/USDC); the blockchain layer stays backend-only in phase 1.
-> - **Decided vs proposed, kept separate.** Anything not explicitly decided is
->   labelled pending or proposed, here and in every reviewer-facing surface.
+| Document | Contents |
+|---|---|
+| [ARCHITECTURE.md](ARCHITECTURE.md) | Principles, custody model, flow sequences, partner status, regulatory posture |
+| [TECHNICAL.md](TECHNICAL.md) | Stack, module breakdown, interfaces, testing, security & key management in depth |
+| [docs/deliverables/](docs/deliverables/) | One file per deliverable D1–D8: scope, verification, target date |
+| [docs/evidence/](docs/evidence/) | Per-tranche delivery reports (`MILESTONE-N.md`) + artifacts; empty until the first deliverable completes |
+| [opencharities.com/stellar-architecture](https://opencharities.com/stellar-architecture) | Public visual version of the architecture |
 
 ## Architecture
 
-The M1 (donation acceptance on-chain) and M2 (disbursement and spending)
-flows — M2 being the milestone-based disbursement the abstract differentiates
-on:
-
 ```
 Donor (opencharities.com)
-  │  EUR / USD via Stripe checkout (one-off + recurring)
+  │  EUR via Stripe checkout — iDEAL / card, one-off + recurring
   ▼
-Stripe (PSP) ── checkout.session.completed webhook ─► donation record
-  │  settlement                                        (src/stripe/)
+Stripe (PSP) ── checkout.session.completed ─► donation record   (src/stripe/)
+  │  settlement
   ▼
-Bridge virtual account (Foundation)                    (src/bridge/)
-  │  auto-conversion EUR/USD → EURC/USDC on Stellar
+On-ramp: EUR → EURC on Stellar via Bridge                        (src/bridge/)
+  │  delivered to the Foundation's own Privy wallet address
+  │  [pending Bridge written confirmation · named fallback: Circle Mint]
   ▼
-Foundation Stellar wallet ◄─ Horizon listener confirms (src/stellar/)
-  │                          independently of Bridge
-  │  milestone approved → release instruction                       [M2]
+Foundation Privy wallet — self-custodial, foundation-owned       (src/privy/)
+  │  native Stellar payment, memo = donationId,                  (src/stellar/)
+  │  constructed and submitted by our own code via Horizon
   ▼
-Segregated organizer wallet (one per organizer)
-  │    [public-ledger transfers between custodied wallets: PENDING
-  │     Bridge confirmation — see "Bridge dependency status" below]
+Initiative organizer Privy wallet (one per initiative)
+  │  payout approved by the foundation itself, MFA-gated
   ▼
-Bridge off-ramp: Visa card spend · withdrawal to local payment rails
+Off-ramp: Stellar-source EURC → EUR SEPA to the foundation's
+verified IBAN via Bridge      [pending Bridge written confirmation]
 ```
 
-Bridge converts and custodies; it does not make donations traceable. What
-this award funds is the Stellar-side product — Horizon ingestion and
-independent on-chain confirmation, the memo binding convention, the
-traceability ledger and public per-initiative pages, and the
-milestone-disbursement flow — plus migrating a working donation platform's
-full rail onto Stellar.
+Custody is the core of the design: **Privy embedded self-custodial Stellar
+wallets, owned by the foundations themselves.** A foundation is onboarded
+via KYB, a Stellar wallet is pregenerated for it, ownership is assigned to
+the foundation **before any funds land**, and the foundation signs in with
+an email code inside OpenCharities' white-label UI. Payouts execute only
+with the foundation's own approval, MFA-gated. OpenCharities holds no
+signer key at any point. Full custody model and sequences:
+[ARCHITECTURE.md](ARCHITECTURE.md).
 
-Full outline with sequences, the decided-vs-pending split, and the regulatory
-posture: [ARCHITECTURE.md](ARCHITECTURE.md). Visual version:
-[opencharities.com/stellar-architecture](https://opencharities.com/stellar-architecture).
+### Stellar integration specifics
 
-## Module breakdown
+Privy supplies key management and raw Ed25519 signing; **everything
+Stellar-native is built by us and lands in this repository**:
 
-| Module | Path | Status | Grows into |
-|---|---|---|---|
-| Stripe webhook intake — HMAC signature verification + typed `DonationEvent` parsing, no Stripe SDK | `src/stripe/` | Stub, tested | D1 |
-| Bridge API client — virtual accounts + transfer status, injected `fetch`, discriminated-union results | `src/bridge/` | Stub, tested | D1 / D2 |
-| Horizon listener + memo codec — payment stream, EURC/USDC filtering on code + issuer, 28-byte-guarded `oc:<donationId>` memos | `src/stellar/` | Stub, tested | D3 / D5 |
-| Allocation ledger — binds each donation to its on-chain references | `src/ledger/` | Planned — Tranche 1 (D3) | D3 |
-| Traceability pages — public per-initiative pages with Stellar Expert links | `src/web/` | Planned — Tranche 2 (D5) | D5 |
-| Disbursement flow — milestone approval → release → confirmed on-chain transfer | `src/disbursement/` | Planned — Tranche 2/3 (D4, D8) | D4 / D8 |
+- **Native accounts and payments** — every wallet is a native Stellar
+  account; every Foundation → organizer transfer is a native Stellar
+  payment. No internal-ledger hops anywhere in the wallet leg.
+- **Transaction construction + submission** — payments built with
+  `@stellar/stellar-sdk` (sequence numbers, fees, memos), hashes signed via
+  Privy raw-sign under the foundation's authority, envelopes submitted via
+  Horizon (`src/privy/`, `src/stellar/`).
+- **EURC trustlines** — changeTrust to Circle's EURC issuer during wallet
+  setup; sponsored reserves planned for organizer wallets so organizers
+  never hold XLM.
+- **Memo convention** — `MEMO_TEXT` `oc:<donationId>`, 28-byte-guarded,
+  binding each on-chain transfer to its donation record
+  (`src/stellar/memo.ts`).
+- **Horizon stream ingestion** — per-account payment streaming with asset
+  filtering on code + issuer, our independent read of the public ledger
+  (`src/stellar/horizon-listener.ts`); balance reads from Horizon, never
+  from a partner ledger.
+- **Public verifiability** — Stellar Expert deep links per confirmed hop on
+  the donor status URL and per-initiative traceability pages.
 
-Run the stubs' checks: `npm install && npm test && npm run typecheck`. Tests
-are offline by construction — transports and clocks are injected; nothing
-talks to Stripe, Bridge, or Horizon.
+## One donation, end to end
+
+The walkthrough a reviewer should test the design against:
+
+1. A donor gives €25 to a dementia-care initiative on opencharities.com —
+   iDEAL via Stripe checkout. A donation record with `donationId` is
+   created from the verified webhook.
+2. The on-ramp converts the euros to EURC on Stellar, delivered to the
+   Foundation's own self-custodial wallet address. Our Horizon listener
+   sees the payment land on the public ledger and binds it to the donation
+   record.
+3. OpenCharities constructs a native Stellar payment — €25 EURC, memo
+   `oc:<donationId>` — from the Foundation wallet to the initiative
+   organizer's wallet. The foundation approves it in the white-label UI
+   (MFA-gated); its approval produces the signature; we submit via Horizon.
+4. The donor's status URL and the initiative's public traceability page
+   now link the real transaction on Stellar Expert — verifiable by anyone,
+   no OpenCharities account required.
+5. The organizer cashes out: Stellar-source EURC → EUR SEPA to the
+   foundation's verified IBAN, again foundation-approved.
+
+**Could this work without Stellar?** Not as designed. Steps 2–4 are the
+product: the settlement asset (EURC), the custody objects (native Stellar
+accounts owned by the foundations), the donation binding (a text memo on a
+native payment), and the verifiability claim (any donor can open the hop on
+a public explorer) are all Stellar constructs. Remove Stellar and what
+remains is the bank-transfer status quo this exists to replace — sub-cent
+fees and ~5s finality are also what make a €5 gift economically viable,
+which EVM rails could not reach at micro-donation scale.
+
+## Security & key management
+
+- **Foundation-owned keys.** Wallet keys are sharded (Privy: auth share +
+  TEE enclave share), reconstituted only inside a trusted execution
+  environment during signing. Signatures for a user-owned wallet require
+  the foundation's live authenticated session; neither OpenCharities nor
+  Privy can sign unilaterally.
+- **Ownership before funds.** Pregenerated wallets are assigned to the
+  foundation before any EURC is routed to them — enforced in the type
+  system of the custody interfaces (`src/privy/wallets.ts`), not just in
+  process.
+- **MFA-gated payouts.** Every outgoing payment is approved by the
+  foundation in the white-label UI with MFA on the approval.
+- **No secrets in this repository.** `.env.example` carries placeholders
+  only; webhook signatures are verified (HMAC-SHA256, constant-time
+  comparison) before any payload is trusted.
+
+Detail, including the honest caveats: [TECHNICAL.md](TECHNICAL.md#security--key-management)
+and [ARCHITECTURE.md](ARCHITECTURE.md#custody-model--foundation-owned-self-custody).
 
 ## Deliverables
 
-Nine deliverables across three tranches. Titles and "Done when" lines are
-verbatim from the SCF Build submission; per-deliverable detail (scope, dates,
-budgets) is in [docs/deliverables/](docs/deliverables/). Evidence lands in
-[docs/evidence/](docs/evidence/) as each deliverable completes — that folder
-is pre-created and currently empty, because no deliverable has completed yet.
+Eight deliverables across three tranches; 4-month timeline, kickoff (T0)
+1 Sept 2026 upon award approval. Titles and verification measures match the
+SCF Build submission; budget figures live in the submission and are
+deliberately not mirrored in this public repository. Per-deliverable
+detail: [docs/deliverables/](docs/deliverables/).
 
-| # | Deliverable | Tranche | Done when | Evidence |
-|---|---|---|---|---|
-| 1 | Stripe → Bridge donation on-ramp: fiat in, EURC/USDC settlement | 1 | recorded demo of a sandbox donation arriving as EURC/USDC in the Foundation's Bridge wallet; conversion record and resulting Stellar transaction hash published in the repository README. | [none yet](docs/evidence/) |
-| 2 | Segregated initiative wallets: organizer onboarding via Bridge | 1 | organizer (e.g., a pilot initiative) onboarded and receiving a Foundation transfer to their own Stellar address, visible as a Stellar transaction (explorer link published); wallet addresses documented in the repository. | [none yet](docs/evidence/) |
-| 3 | Donation traceability ledger: gift-to-wallet visibility | 1 | demo showing a donation's full chain (Stripe payment, EURC conversion, wallet transfer) with transaction references, accessible at a shareable status URL for reviewers. | [none yet](docs/evidence/) |
-| 4 | End-to-end flow on testnet: donation to disbursement | 2 | video walkthrough of the complete flow; testnet transaction links published (explorer). | [none yet](docs/evidence/) |
-| 5 | Public traceability pages: donations visible on Stellar Expert | 2 | public page live showing an initiative's testnet transactions end-to-end; automated e2e test suite passing in public CI (run link published in the repository). | [none yet](docs/evidence/) |
-| 6 | Off-ramp integration: spend and withdraw (sandbox) | 2 | sandbox off-ramp executed and documented, including the on-chain leg with explorer link. | [none yet](docs/evidence/) |
-| 7 | Mainnet cutover: production settlement and wallet engineering | 3 | first real donation settles as EURC/USDC in the Foundation's mainnet wallet; transaction hash published. | [none yet](docs/evidence/) |
-| 8 | Live pilot disbursements: OpenCharities Foundation initiatives on mainnet | 3 | mainnet transaction hashes for Foundation-to-initiative disbursements; live public traceability page per pilot initiative. | [none yet](docs/evidence/) |
-| 9 | Donor-facing launch and monitoring: full production donation experience | 3 | live checkout on opencharities.com routing donations onto Stellar mainnet (e.g., first 25 donations verifiable on Stellar Expert); 14-day post-launch monitoring report delivered as a closing artifact by week 18 (early Jan 2027). | [none yet](docs/evidence/) |
+| Deliverable | Tranche | Date | Verification |
+|---|---|---|---|
+| **D1** — Fiat donation rail: Stripe checkout → EUR → EURC on Stellar (sandbox), delivered to the Foundation's Stellar address | 1 — MVP | week 3 · 22 Sept 2026 | recorded demo + conversion record + resulting tx reference in this repo |
+| **D2** — Stellar transaction layer + donation traceability ledger: EURC trustlines, memo conventions, Horizon tx construction/submission; ledger binding each donation to its on-chain references; donor-facing status URL | 1 — MVP | week 6 · 13 Oct 2026 | shareable status URL showing fiat-in → conversion → wallet with real tx references |
+| **D3** — Privy embedded self-custodial Stellar wallets: foundation-owned custody layer (KYB onboarding, pregenerated wallet, ownership assignment before funds land, email-code sign-in, EURC trustline) | 2 — Testnet | week 9 · 3 Nov 2026 | recorded demo of a foundation user signing in with an email code and seeing an on-chain EURC balance; wallet address + Stellar Expert link published here |
+| **D4** — End-to-end testnet flow: donation → EURC → Foundation Privy wallet → organizer Privy wallet (native Stellar payments), public per-initiative traceability pages with explorer links, automated e2e suite in public CI | 2 — Testnet | week 11 · 17 Nov 2026 | video walkthrough + testnet explorer links + CI run link |
+| **D5** — Off-ramp: Stellar-source EURC → EUR SEPA, foundation-approved (MFA-gated), sandbox | 2 — Testnet | week 12 · 24 Nov 2026 | sandbox off-ramp executed and documented, including the on-chain leg |
+| **D6** — Mainnet cutover: production wallet provisioning + ownership assignment, production Stripe settlement + on-ramp config, cutover/rollback engineering | 3 — Mainnet | week 14 · 8 Dec 2026 | first real donation settles as EURC in the Foundation's own mainnet wallet; tx hash published |
+| **D7** — Live pilot disbursements: milestone-based, Foundation-signed Stellar payments to pilot initiative wallets (e.g., Dutch dementia-care charity + Namibia initiative) | 3 — Mainnet | week 15 · 15 Dec 2026 | mainnet tx hashes + live public traceability page per pilot initiative |
+| **D8** — Donor-facing launch + monitoring: production donation experience (one-off + recurring) + foundation dashboard | 3 — Mainnet | launch week 16 · 22 Dec 2026 | e.g., first 25 donations verifiable on Stellar Expert; 14-day monitoring report by week 18 |
 
-Tranche→milestone map, as mapped in the submission's Product & Services
-section: Tranches 1+2 = Milestone 1 (donation acceptance on-chain), Tranche 3
-= Milestone 2 (disbursement and spending); M3 (SDP / MoneyGram / Privy) =
-follow-up SCF rounds. Timeline anchors and the evidence process:
-[docs/deliverables/README.md](docs/deliverables/README.md).
+Tranche gates: Tranche 1 = MVP running end-to-end in sandbox by week 6
+(13 Oct 2026); Tranche 2 = testnet phase complete by week 12 (24 Nov 2026);
+Tranche 3 = mainnet launch week 16 (22 Dec 2026), monitoring report week
+18. Week offsets from T0 are the commitment; calendar dates assume the
+1 Sept kickoff.
 
-## Planned repository tree
+## Evidence
 
-What this repository grows into by Tranche 3. `[x]` exists today, `[ ]` is
-planned, tagged with the tranche and deliverable that lands it.
+[docs/evidence/](docs/evidence/) is pre-created and currently empty — no
+deliverable has completed. As each tranche delivers, it gains a
+`MILESTONE-N.md` report mapping every deliverable in that tranche to its
+status and evidence: transaction hashes, Stellar Expert / testnet explorer
+links, demo recordings, CI run links. Each deliverable's file under
+[docs/deliverables/](docs/deliverables/) links the same artifacts, so
+completion is checkable from this repository alone. The pattern is
+documented in [docs/evidence/README.md](docs/evidence/README.md).
 
-```
-stellar-donation-rails/
-├── [x] README.md
-├── [x] ARCHITECTURE.md
-├── [x] LICENSE                      Apache-2.0
-├── [x] .env.example                 placeholders only, never real values
-├── src/
-│   ├── [x] stripe/                  webhook stub → full checkout + webhook intake (T1, D1)
-│   ├── [x] bridge/                  client stub → virtual accounts, organizer KYB (T1, D1/D2),
-│   │                                off-ramp paths (T2, D6)
-│   ├── [x] stellar/                 listener + memo stub → ingestion pipeline (T1–T2, D3/D5)
-│   ├── [ ] ledger/                  allocation ledger: donation ↔ on-chain references (T1, D3)
-│   ├── [ ] disbursement/            milestone release flow (T2, D4 · T3, D8)
-│   └── [ ] web/                     public traceability pages (T2, D5)
-├── [ ] e2e/                         end-to-end suite against testnet fixtures (T2, D5)
-├── [ ] .github/workflows/           public CI — deliberately arrives with D5, which promises it
-└── docs/
-    ├── [x] deliverables/            D1–D9, verbatim from the submission
-    └── [x] evidence/                empty now; artifacts appended per completed deliverable
-```
+## Partner status
 
-## Bridge dependency status
+Stated plainly so reviewers can hold us to it:
 
-**Decided**
+- **Decided:** Privy as the custody layer (embedded self-custodial Stellar
+  wallets, strictly user-owned by each foundation — decision 2026-08-05);
+  Stripe as the PSP (2026-07-21); Stellar as the chain, settling in EURC.
+- **Pending written confirmation:** both Bridge fiat legs — the on-ramp
+  (EUR → EURC on Stellar to an external Privy address) and the off-ramp
+  (Stellar-source EURC → EUR SEPA). Bridge has confirmed in writing that it
+  cannot *custody* Stellar wallets, which is what moved custody to Privy;
+  its written answer on the fiat edges is awaited. Named fallback:
+  **Circle Mint**, EURC's institutional issuer.
 
-- Bridge committed as the core custody + conversion stack (decision
-  2026-07-21, after a technical call with Bridge)
-- Stripe as the PSP — Stripe acquired Bridge, so collection and conversion
-  sit with one vendor relationship
-- Custody with a regulated third party is deliberate: no CASP registration,
-  EMI licence, or fund-safeguarding obligations land on OpenCharities
+Neither pending edge changes what is on-chain: the wallets and every
+transfer between them are native Stellar constructs regardless of which
+provider serves the fiat edges. Full status including the Privy
+Enterprise items: [ARCHITECTURE.md](ARCHITECTURE.md#partner-status).
 
-**Pending confirmation**
+## Follow-up rounds
 
-- Whether Bridge supports segregated per-organizer custodied Stellar wallets
-  with genuine public-ledger transfers between them (rather than internal
-  ledger entries) — Bridge's written answer is pending; this decides whether
-  every hop is natively openable on Stellar Expert
-- Commercial terms are not yet signed; KYB onboarding is gated on the
-  Foundation's ANBI registration (sign-off expected)
-- Whether Bridge sandbox transactions settle on a public chain during the
-  build phase
+Scoped as ecosystem direction, not graded deliverables in this Build:
 
-**Mitigation**
-
-- Privy self-custody wallets for the Foundation as a temporary traceability
-  fallback — guarantees genuine on-chain transfers while the
-  regulated-custody positioning stays intact
-- If Bridge sandbox transactions do not settle on a public chain, we publish
-  the raw Bridge API records for each transaction so reviewers can audit the
-  flow regardless
-- Our Horizon stream ingestion and memo conventions are Bridge-independent:
-  the moment funds touch the public ledger, the trace pipeline works
-  unchanged
-
-## Follow-up rounds (M3)
-
-These are scoped as ecosystem direction, not graded deliverables in this Build:
-
-- **Stellar Disbursement Platform** — Open-source bulk payout management
-  built by SDF: CSV batch disbursements, role-based approval, auto-created
-  recipient wallets. Our per-organizer wallet model is deliberately
-  SDP-compatible; adoption is planned as initiative counts and payout
-  geographies grow.
-- **MoneyGram** — Physical cash-out at 300K+ locations in 180+ countries,
-  extending the off-ramp to organizers in regions without reliable banking
+- **Stellar Disbursement Platform** — SDF's open-source bulk payout rail;
+  our per-initiative wallet model is deliberately SDP-compatible, and SDP
+  adoption is planned as a follow-up SCF round as initiative counts and
+  payout geographies grow.
+- **MoneyGram cash-out corridors** — physical cash-out extending the
+  off-ramp to organizers in regions without reliable banking
   infrastructure. Reach we are building toward in specific corridors.
-- **Privy embedded wallets** — Self-custodial embedded wallets as a
-  complementary option to Bridge custody: potentially preferred for
-  individual organizers, internal NGO projects, or regions where Bridge
-  coverage is limited.
+- **Licensed-custody option for larger NGOs** — self-custody fits our
+  Foundation and smaller foundations; larger NGOs that prefer a regulated
+  custodian are a future milestone for when Bridge (or a comparable
+  provider) supports Stellar custody.
 
 ## License + open-source statement
 
-[Apache-2.0](LICENSE), copyright OpenCharities Foundation, from day one — not
-"a plan to open-source later." All donation-rail code built under the SCF
-Build award lands in this public repository, including any future Soroban
-contracts. Evidence artifacts (transaction hashes, explorer links, CI runs,
-and — where a sandbox leg is not on a public chain — raw Bridge API records)
-are published here as well, so completion of each deliverable is checkable
-from this repository alone.
+[MIT](LICENSE), copyright OpenCharities Foundation, from day one — not "a
+plan to open-source later." All donation-rail code built under the SCF
+Build award lands in this public repository, evidence artifacts included,
+so completion of each deliverable is checkable from this repository alone.
