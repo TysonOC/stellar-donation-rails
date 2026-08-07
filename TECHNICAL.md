@@ -38,7 +38,7 @@ stellar-donation-rails/
 ├── [x] README.md
 ├── [x] ARCHITECTURE.md
 ├── [x] TECHNICAL.md
-├── [x] LICENSE                      MIT
+├── [x] LICENSE                      Apache-2.0
 ├── [x] .env.example                 placeholders only, never real values
 ├── src/
 │   ├── [x] stripe/                  webhook stub → full checkout + webhook intake (T1, D1)

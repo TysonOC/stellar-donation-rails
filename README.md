@@ -2,7 +2,7 @@
 
 ![Status: Pre-build](https://img.shields.io/badge/Status-Pre--build-orange)
 ![Network: Testnet-target](https://img.shields.io/badge/Network-Testnet--target-blue)
-![License: MIT](https://img.shields.io/badge/License-MIT-blue)
+![License: Apache--2.0](https://img.shields.io/badge/License-Apache--2.0-blue)
 ![SCF: Build submission](https://img.shields.io/badge/SCF-Build_submission-black)
 
 End-to-end traceable donation infrastructure for OpenCharities
@@ -215,7 +215,7 @@ Scoped as ecosystem direction, not graded deliverables in this Build:
 
 ## License + open-source statement
 
-[MIT](LICENSE), copyright OpenCharities Foundation, from day one — not "a
+[Apache-2.0](LICENSE), copyright OpenCharities Foundation, from day one — not "a
 plan to open-source later." All donation-rail code built under the SCF
 Build award lands in this public repository, evidence artifacts included,
 so completion of each deliverable is checkable from this repository alone.
