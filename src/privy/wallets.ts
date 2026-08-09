@@ -1,33 +1,43 @@
 /**
- * Privy custody layer — typed interfaces for the foundation-owned
+ * Privy custody layer — typed interfaces for the organization-owned
  * self-custodial Stellar wallets that are this architecture's custody path.
  *
- * Grows into: Deliverable 3 (Privy embedded self-custodial Stellar wallets:
- * KYB onboarding → pregenerated wallet → ownership assignment before funds
- * land → email-code sign-in → EURC trustline). The rawSign glue also serves
- * every later deliverable that signs a payment (D4, D5, D7).
+ * Grows into: Deliverable 1 (the Foundation creates its own wallet, the
+ * on-ramp delivery target) and Deliverable 3 (organizations create their own
+ * wallets: KYB onboarding → wallet created by the organization in the
+ * white-label UI → email-code sign-in → trustline signed by the owner →
+ * multi-sig signer set). The signing glue also serves every later deliverable
+ * that moves money (D4, D5, D7).
  *
- * Why interfaces only, no implementation: Privy supports Stellar at its
- * "Tier 2" — address derivation and raw Ed25519 signing over a hash the
+ * Why interfaces plus pure helpers, no implementation: Privy supports Stellar
+ * at its "Tier 2" — address derivation and raw Ed25519 signing over a hash the
  * caller supplies. There is no Privy transaction API to stub against, and
  * faking the signing path would misstate what exists. These interfaces pin
- * down the contract OC's D3 implementation must satisfy; the implementation
- * lands with D3 and is exercised against Privy's real API, never a mock of
- * our own invention.
+ * down the contract the implementation must satisfy; the implementation lands
+ * with D1/D3 and is exercised against Privy's real API, never a mock of our
+ * own invention. The helpers below are the parts that are pure logic — hash
+ * validation and multi-sig weight arithmetic — so they are implemented and
+ * tested here.
  *
  * Design constraints, stated so reviewers can hold us to them:
- * - OWNERSHIP BEFORE FUNDS. A pregenerated wallet answers to the app's
- *   server until an owner is assigned. `assignOwnership` MUST complete —
- *   with the foundation as sole owner — before any EURC is routed to the
- *   address. The types make that ordering explicit: only an
- *   `OwnedFoundationWallet` may appear in fund-routing or signing calls.
- * - OC HOLDS NO SIGNER KEY. Signing requires the foundation's live,
- *   authenticated session (email OTP, MFA-gated for payouts). There is no
+ * - ORGANIZATIONS CREATE THEIR OWN WALLETS. There is no call here that
+ *   creates a wallet OpenCharities controls and later hands over. Wallet
+ *   creation takes the owner's live session as an argument: the wallet does
+ *   not exist until its owner is present, and the owner is the owner from the
+ *   first moment.
+ * - OC HOLDS NO SIGNER KEY. Producing a signature requires a live,
+ *   authenticated session belonging to a signer (email code). There is no
  *   interface here through which OC's server alone can produce a signature,
  *   and none may be added.
+ * - MULTI-SIG ON ORGANIZATION WALLETS. Several named signers must approve
+ *   before a payment leaves an organization's wallet. Stellar enforces this
+ *   natively through the account's signer set and thresholds; this module
+ *   models the signer set and the weight arithmetic that decides whether the
+ *   signatures collected so far are enough to submit.
  * - Privy signs a 32-byte hash; everything else — transaction construction,
- *   trustlines, sequence numbers, fees, Horizon submission, balance reads —
- *   is OC's Stellar layer (src/stellar/), not Privy's.
+ *   trustlines, signer-set changes, sequence numbers, fees, submission,
+ *   reading settled payments back — is OC's Stellar layer (src/stellar/),
+ *   not Privy's.
  */
 
 /** Discriminated result shape shared by all custody-layer calls. */
@@ -38,138 +48,281 @@ export type PrivyResult<T> =
 export type PrivyError =
   | { kind: "http"; status: number; body: string }
   | { kind: "network"; message: string }
+  /** No live session, or the session expired before the call completed. */
   | { kind: "auth"; message: string }
-  | {
-      /** Ordering violation: funds/signing attempted before ownership. */
-      kind: "not_owner_assigned";
-      walletId: string;
-    }
+  /** The address presented is not a signer on the wallet it tried to sign for. */
+  | { kind: "not_a_signer"; walletId: string; signerAddress: string }
   | { kind: "config"; message: string };
 
 /**
- * A wallet pregenerated for a KYB'd foundation, before ownership assignment.
- * The Stellar address exists and can be published, but NO funds may be
- * routed to it in this state — it still answers to the app's server.
+ * A Stellar wallet created by, and owned by, an organization — the
+ * OpenCharities Foundation itself, or an initiative organizer. OpenCharities
+ * holds no key material for it and cannot move, block, or approve its funds.
  */
-export interface PregeneratedWallet {
-  readonly state: "pregenerated";
+export interface OrganizationWallet {
   /** Privy wallet id. */
   walletId: string;
-  /** Privy user id the wallet was pregenerated against. */
+  /** Privy user id of the owner who created the wallet. */
   privyUserId: string;
   /** Ed25519 Stellar public key (G...), derived by Privy. */
   stellarAddress: string;
+  /** OC's internal id for the KYB'd organization that owns this wallet. */
+  organizationId: string;
+  /** ISO-8601 creation timestamp, for the audit trail. */
+  createdAt: string;
 }
 
 /**
- * A wallet whose ownership has been assigned to the foundation. From this
- * state on, only the foundation can authorize signatures; the app cannot.
- * This is the only wallet state fund-routing and signing calls accept.
+ * Handle to a live authenticated session, produced by the email-code flow in
+ * OC's white-label UI. Opaque by design: it exists only to prove "this person
+ * is present" to the creation and signing surfaces. It is never persisted and
+ * never held server-side beyond the request that uses it.
  */
-export interface OwnedFoundationWallet {
-  readonly state: "foundation_owned";
-  walletId: string;
+export interface WalletSession {
   privyUserId: string;
-  stellarAddress: string;
-  /** OC's internal id for the KYB'd foundation that owns this wallet. */
-  foundationId: string;
-  /** ISO-8601 timestamp of the ownership assignment, for the audit trail. */
-  ownershipAssignedAt: string;
-}
-
-export interface PregenerateWalletParams {
-  /** OC's internal id for the foundation; set only after KYB completes. */
-  foundationId: string;
-  /** Login email the wallet is pregenerated against (the foundation's). */
+  /** Email the code was sent to; the sign-in identity, not a display field. */
   email: string;
-  /** Caller-supplied idempotency key; retries must not create duplicates. */
-  idempotencyKey: string;
-}
-
-export interface AssignOwnershipParams {
-  wallet: PregeneratedWallet;
-  /**
-   * The Privy owner to assign: the foundation's own user (email-OTP path)
-   * or an organization user / key quorum (Enterprise path — written
-   * answers from Privy pending; see ARCHITECTURE.md "Partner status").
-   */
-  ownerUserId: string;
-}
-
-/**
- * Provisioning surface — the KYB-onboarding side of D3. Both calls are
- * server-initiated; note that neither can sign anything.
- */
-export interface WalletProvisioning {
-  /** Creates the wallet before first login; address exists immediately. */
-  pregenerateWallet(
-    params: PregenerateWalletParams,
-  ): Promise<PrivyResult<PregeneratedWallet>>;
-  /**
-   * Assigns the foundation as owner. MUST complete before any funds are
-   * routed to `wallet.stellarAddress`; the return type is the proof the
-   * rest of the codebase demands.
-   */
-  assignOwnership(
-    params: AssignOwnershipParams,
-  ): Promise<PrivyResult<OwnedFoundationWallet>>;
-}
-
-/**
- * Handle to a foundation's live authenticated session, produced by the
- * email-OTP flow in OC's white-label UI. Opaque by design: it exists only
- * to prove "the foundation is present" to the signing surface. It is never
- * persisted and never held server-side beyond the request that uses it.
- */
-export interface FoundationSession {
-  privyUserId: string;
-  /** Short-lived; signing calls fail with kind "auth" once expired. */
+  /** Short-lived; calls fail with kind "auth" once expired. */
   expiresAt: string;
 }
 
 /**
- * Email-OTP auth handoff — the headless flow OC's UI drives. The OTP email,
- * code entry, and session issuance are Privy's; the screens are OC's.
+ * Email-code sign-in — the headless flow OC's UI drives. The email, the code
+ * entry, and session issuance are Privy's; the screens are OC's white-label
+ * UI. No seed phrase is ever shown and no crypto vocabulary appears.
  */
-export interface FoundationAuth {
-  /** Sends the one-time code to the foundation's login email. */
+export interface WalletAuth {
+  /** Sends the one-time code to the sign-in email. */
   requestEmailCode(email: string): Promise<PrivyResult<void>>;
   /** Exchanges the entered code for a live session. */
   confirmEmailCode(
     email: string,
     code: string,
-  ): Promise<PrivyResult<FoundationSession>>;
+  ): Promise<PrivyResult<WalletSession>>;
+}
+
+export interface CreateWalletParams {
+  /** The owner's live session. Without it there is no wallet to create. */
+  session: WalletSession;
+  /** OC's internal id for the organization; set only after KYB completes. */
+  organizationId: string;
+  /** Caller-supplied idempotency key; retries must not create duplicates. */
+  idempotencyKey: string;
 }
 
 /**
- * Raw-sign glue — the single point where Privy touches a Stellar
- * transaction. OC builds the transaction (src/stellar/), computes its
- * 32-byte network hash, and presents it to the foundation for approval;
- * this call turns the foundation's approval into an Ed25519 signature.
+ * Wallet creation — the organization-onboarding side of D1/D3. Note what is
+ * absent: there is no server-only creation call, because a wallet OC created
+ * on its own would be a wallet OC controlled.
  */
-export interface StellarRawSigner {
+export interface WalletCreation {
   /**
-   * Signs a Stellar transaction hash under the foundation's authority.
-   * Requires the foundation's live session — payout signatures are
-   * additionally MFA-gated in the approval UI. The app cannot call this
-   * without the foundation; that absence is the custody model.
+   * Creates the organization's own Stellar wallet under its own account. The
+   * owner's session is required, so the wallet is owned from the first
+   * moment; nothing is ever handed over afterwards.
+   */
+  createWallet(
+    params: CreateWalletParams,
+  ): Promise<PrivyResult<OrganizationWallet>>;
+  /** Looks a previously created wallet up by OC's organization id. */
+  getWalletForOrganization(
+    organizationId: string,
+  ): Promise<PrivyResult<OrganizationWallet | null>>;
+}
+
+/**
+ * One named signer on an organization's wallet — a board member, a treasurer,
+ * a second director. `stellarAddress` is that signer's own Stellar key; weight
+ * is the Stellar signer weight the account grants it.
+ */
+export interface MultisigSigner {
+  /** Human-readable label shown in the approval UI, e.g. "Treasurer". */
+  label: string;
+  /** The signer's own Ed25519 Stellar public key (G...). */
+  stellarAddress: string;
+  /** Stellar signer weight, 1–255. */
+  weight: number;
+}
+
+/**
+ * The organization's signer set and the medium threshold a payment must meet
+ * before the network accepts it. Applied on-chain by a `setOptions` operation
+ * that the wallet owner signs — OC constructs it, the owner authorizes it.
+ */
+export interface MultisigPolicy {
+  /** Total signature weight required for an outgoing payment. */
+  threshold: number;
+  signers: readonly MultisigSigner[];
+}
+
+export type MultisigPolicyProblem =
+  | "no_signers"
+  | "threshold_not_positive"
+  | "threshold_exceeds_total_weight"
+  | "weight_out_of_range"
+  | "duplicate_signer_address"
+  | "single_signer_sufficient";
+
+export type MultisigPolicyValidation =
+  | { ok: true }
+  | { ok: false; problems: readonly MultisigPolicyProblem[] };
+
+/** Stellar signer weights are a single byte, and 0 removes the signer. */
+export const MIN_SIGNER_WEIGHT = 1;
+export const MAX_SIGNER_WEIGHT = 255;
+
+/** Sum of the weights of every signer in the policy. */
+export function totalSignerWeight(policy: MultisigPolicy): number {
+  return policy.signers.reduce((sum, signer) => sum + signer.weight, 0);
+}
+
+/**
+ * Fewest signers whose combined weight reaches the threshold. Greedy over
+ * descending weights, which is exact for this problem: taking the heaviest
+ * remaining signer can never need more signatures than any alternative.
+ * Returns null when the threshold cannot be reached at all.
+ */
+export function minimumSignerCount(policy: MultisigPolicy): number | null {
+  const weights = policy.signers
+    .map((signer) => signer.weight)
+    .sort((a, b) => b - a);
+  let remaining = policy.threshold;
+  let count = 0;
+  for (const weight of weights) {
+    if (remaining <= 0) break;
+    remaining -= weight;
+    count += 1;
+  }
+  return remaining <= 0 ? count : null;
+}
+
+/**
+ * Validates a signer set before it is applied on-chain. `single_signer_
+ * sufficient` is a genuine failure here: an organization wallet on which one
+ * person can move money on their own is not the multi-sig arrangement this
+ * architecture promises.
+ */
+export function validateMultisigPolicy(
+  policy: MultisigPolicy,
+): MultisigPolicyValidation {
+  const problems: MultisigPolicyProblem[] = [];
+  if (policy.signers.length === 0) problems.push("no_signers");
+  if (!Number.isInteger(policy.threshold) || policy.threshold < 1) {
+    problems.push("threshold_not_positive");
+  }
+  if (
+    policy.signers.some(
+      (signer) =>
+        !Number.isInteger(signer.weight) ||
+        signer.weight < MIN_SIGNER_WEIGHT ||
+        signer.weight > MAX_SIGNER_WEIGHT,
+    )
+  ) {
+    problems.push("weight_out_of_range");
+  }
+  const addresses = new Set(policy.signers.map((s) => s.stellarAddress));
+  if (addresses.size !== policy.signers.length) {
+    problems.push("duplicate_signer_address");
+  }
+  if (problems.length === 0) {
+    if (policy.threshold > totalSignerWeight(policy)) {
+      problems.push("threshold_exceeds_total_weight");
+    } else if (minimumSignerCount(policy) === 1) {
+      problems.push("single_signer_sufficient");
+    }
+  }
+  return problems.length === 0 ? { ok: true } : { ok: false, problems };
+}
+
+/** A signature collected from one signer over one transaction hash. */
+export interface CollectedSignature {
+  signerAddress: string;
+  /** Lowercase hex Ed25519 signature over the 32-byte transaction hash. */
+  signatureHex: string;
+}
+
+/**
+ * Whether the signatures collected so far satisfy the policy. Signatures from
+ * addresses that are not signers count for nothing, and a duplicate signature
+ * from the same signer counts once — the same rules the network applies, so a
+ * transaction is never submitted that Stellar would reject as underweight.
+ */
+export function hasSufficientSignatures(
+  policy: MultisigPolicy,
+  collected: readonly CollectedSignature[],
+): boolean {
+  const weightByAddress = new Map(
+    policy.signers.map((signer) => [signer.stellarAddress, signer.weight]),
+  );
+  const counted = new Set<string>();
+  let weight = 0;
+  for (const signature of collected) {
+    if (counted.has(signature.signerAddress)) continue;
+    const signerWeight = weightByAddress.get(signature.signerAddress);
+    if (signerWeight === undefined) continue;
+    counted.add(signature.signerAddress);
+    weight += signerWeight;
+  }
+  return weight >= policy.threshold;
+}
+
+/** A Stellar transaction hash is 32 bytes, presented as 64 lowercase hex. */
+export function isTransactionHashHex(value: string): boolean {
+  return /^[0-9a-f]{64}$/.test(value);
+}
+
+/**
+ * Signing glue — the single point where Privy touches a Stellar transaction.
+ * OC builds the transaction (src/stellar/), computes its 32-byte network hash,
+ * and presents it to each signer for approval; this call turns one signer's
+ * approval into an Ed25519 signature. Multi-sig means this is called once per
+ * signer until `hasSufficientSignatures` holds.
+ */
+export interface StellarSignatureCollector {
+  /**
+   * Signs a Stellar transaction hash under one signer's authority. Requires
+   * that signer's live session. OC cannot call this without a signer present;
+   * that absence is the custody model.
    */
   signTransactionHash(params: {
-    wallet: OwnedFoundationWallet;
-    session: FoundationSession;
+    wallet: OrganizationWallet;
+    session: WalletSession;
     /** Lowercase hex, exactly 64 chars: the 32-byte Stellar tx hash. */
     transactionHashHex: string;
-  }): Promise<PrivyResult<{ signatureHex: string }>>;
+  }): Promise<PrivyResult<CollectedSignature>>;
 }
 
 /**
- * Balance read — what the foundation sees as "€12,500 allocated". Read
- * from Horizon (public ledger), not from any partner ledger; typed here
- * because the custody UI consumes it alongside the calls above.
+ * Applying a signer set on-chain. The `setOptions` transaction is constructed
+ * by OC's Stellar layer and signed by the wallet owner; this interface is the
+ * custody-side view of that operation, kept here because the approval UI
+ * consumes it alongside the calls above.
+ */
+export interface MultisigConfiguration {
+  /**
+   * Signs and submits the account's signer-set change. Fails with kind "auth"
+   * without the owner's live session, and callers are expected to run
+   * `validateMultisigPolicy` before reaching this point.
+   */
+  applyPolicy(params: {
+    wallet: OrganizationWallet;
+    session: WalletSession;
+    policy: MultisigPolicy;
+  }): Promise<PrivyResult<{ transactionHashHex: string }>>;
+}
+
+/**
+ * Balance read — what an organization sees as "€12,500 available". Read from
+ * the public ledger, not from any partner's ledger; typed here because the
+ * custody UI consumes it alongside the calls above.
  */
 export interface WalletBalanceReader {
-  /** EURC balance as a decimal string, as Horizon reports it; never a float. */
-  getEurcBalance(
-    wallet: OwnedFoundationWallet,
+  /**
+   * Stablecoin balance as a decimal string, exactly as the network reports
+   * it; never parsed to a float.
+   */
+  getStablecoinBalance(
+    wallet: OrganizationWallet,
+    asset: { code: string; issuer: string },
   ): Promise<PrivyResult<{ balance: string; stellarExpertUrl: string }>>;
 }

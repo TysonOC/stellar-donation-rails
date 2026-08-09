@@ -3,16 +3,19 @@
  * the on-ramp needs first: create a virtual account, read a transfer's status.
  *
  * Bridge's role is deliberately narrow: the two FIAT EDGES only. Custody is
- * NOT Bridge — Bridge confirmed in writing (2026-08-04) that it cannot
- * custody Stellar wallets; custody is Privy self-custodial wallets owned by
- * the foundations themselves (src/privy/). Both Bridge legs are pending
- * Bridge's written confirmation; the named fallback is Circle Mint, EURC's
- * institutional issuer.
+ * NOT Bridge — Bridge cannot custody Stellar wallets; custody is embedded
+ * self-custodial wallets created and owned by the organizations themselves
+ * (src/privy/). Bridge does not hold Stellar balances: it converts and pays
+ * out to an external Stellar address, which is exactly why an
+ * organization-owned wallet is the delivery target. The on-ramp mechanism is
+ * confirmed with Bridge in writing (Aug 2026).
  *
- * Grows into: Deliverable 1 (on-ramp: EUR → EURC on Stellar, delivered to
- * the Foundation's own external Privy wallet address) and Deliverable 5
- * (off-ramp: Stellar-source EURC → EUR SEPA to a KYB'd foundation's
- * verified IBAN, foundation-approved).
+ * Grows into: Deliverable 1 (on-ramp: the organization's own virtual account
+ * receives settled fiat and auto-converts to a stablecoin delivered to its
+ * own non-custodial Stellar wallet) and Deliverable 5 (off-ramp: stablecoin
+ * out of the organizer's own wallet into local fiat through the licensed ramp
+ * partner — global, not tied to one currency or region, and not confirmed in
+ * writing yet).
  *
  * Design constraints, stated so reviewers can hold us to them:
  * - Plain `fetch`, injected — tests run offline against fixture JSON; the

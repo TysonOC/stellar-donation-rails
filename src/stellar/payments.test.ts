@@ -1,20 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  decodeDonationMemo,
-  encodeDonationMemo,
-  MAX_DONATION_ID_BYTES,
-  STELLAR_TEXT_MEMO_MAX_BYTES,
-  utf8ByteLength,
-} from "./memo";
-import {
-  createHorizonListener,
+  createPaymentReader,
   createStreamHandlers,
   mapPaymentRecord,
   stellarExpertTxUrl,
-  type HorizonPaymentRecord,
-  type TracedPayment,
+  type SettledPayment,
+  type StellarPaymentRecord,
   type TrackedAsset,
-} from "./horizon-listener";
+} from "./payments";
 
 // Circle's testnet EURC/USDC issuers, used here purely as fixture data.
 const EURC: TrackedAsset = {
@@ -30,7 +23,7 @@ const TRACKED = [EURC, USDC] as const;
 // Fixture accounts are valid ed25519 strkeys derived deterministically
 // (seed = sha256("stellar-donation-rails fixture: <label>")); unfunded,
 // regenerable, never real accounts. The tx hash is fixture hex.
-const PAYMENT_FIXTURE: HorizonPaymentRecord = {
+const PAYMENT_FIXTURE: StellarPaymentRecord = {
   id: "1234567890-1",
   type: "payment",
   asset_type: "credit_alphanum4",
@@ -42,81 +35,12 @@ const PAYMENT_FIXTURE: HorizonPaymentRecord = {
   created_at: "2026-09-22T10:15:00Z",
   transaction_hash:
     "0ae9824c75ea635c29d19cbcb442596cc5fae44d355f39d74af9da9f5cdb5d20",
-  transaction_attr: {
-    memo: "oc:don_2026_000042",
-    memo_type: "text",
-  },
 };
 
-describe("memo codec", () => {
-  it("round-trips a donation id through an oc: text memo", () => {
-    const encoded = encodeDonationMemo("don_2026_000042");
-    expect(encoded).toEqual({ ok: true, memo: "oc:don_2026_000042" });
-    if (encoded.ok) {
-      expect(decodeDonationMemo(encoded.memo)).toEqual({
-        ok: true,
-        donationId: "don_2026_000042",
-      });
-    }
-  });
-
-  it("accepts a donation id exactly at the 28-byte memo limit", () => {
-    const donationId = "d".repeat(MAX_DONATION_ID_BYTES);
-    const encoded = encodeDonationMemo(donationId);
-    expect(encoded.ok).toBe(true);
-    if (encoded.ok) {
-      expect(utf8ByteLength(encoded.memo)).toBe(STELLAR_TEXT_MEMO_MAX_BYTES);
-    }
-  });
-
-  it("rejects a donation id that would exceed 28 bytes", () => {
-    const donationId = "d".repeat(MAX_DONATION_ID_BYTES + 1);
-    const encoded = encodeDonationMemo(donationId);
-    expect(encoded).toEqual({
-      ok: false,
-      reason: "memo_too_long",
-      byteLength: STELLAR_TEXT_MEMO_MAX_BYTES + 1,
-    });
-  });
-
-  it("guards on bytes, not characters (multi-byte UTF-8)", () => {
-    // 13 two-byte characters: 13 chars but 26 bytes; +3 prefix bytes = 29.
-    const donationId = "é".repeat(13);
-    expect(utf8ByteLength(donationId)).toBe(26);
-    expect(encodeDonationMemo(donationId)).toEqual({
-      ok: false,
-      reason: "memo_too_long",
-      byteLength: 29,
-    });
-  });
-
-  it("rejects an empty donation id", () => {
-    expect(encodeDonationMemo("")).toEqual({
-      ok: false,
-      reason: "empty_donation_id",
-    });
-  });
-
-  it("does not decode memos without the oc: prefix", () => {
-    expect(decodeDonationMemo("invoice-4411")).toEqual({
-      ok: false,
-      reason: "not_oc_memo",
-    });
-  });
-
-  it("does not decode a bare oc: prefix", () => {
-    expect(decodeDonationMemo("oc:")).toEqual({
-      ok: false,
-      reason: "empty_donation_id",
-    });
-  });
-});
-
 describe("mapPaymentRecord", () => {
-  it("maps a tracked EURC payment to a TracedPayment with a bound donation", () => {
-    const mapped = mapPaymentRecord(PAYMENT_FIXTURE, TRACKED, "testnet");
-    expect(mapped).toEqual({
-      donationId: "don_2026_000042",
+  it("maps a tracked EURC payment to a SettledPayment", () => {
+    expect(mapPaymentRecord(PAYMENT_FIXTURE, TRACKED, "testnet")).toEqual({
+      operationId: "1234567890-1",
       asset: EURC,
       from: PAYMENT_FIXTURE.from,
       to: PAYMENT_FIXTURE.to,
@@ -127,28 +51,18 @@ describe("mapPaymentRecord", () => {
     });
   });
 
-  it("keeps a tracked payment without an oc: memo, with donationId null", () => {
-    const withoutMemo: HorizonPaymentRecord = {
-      ...PAYMENT_FIXTURE,
-      transaction_attr: { memo: "some-other-memo", memo_type: "text" },
-    };
-    const mapped = mapPaymentRecord(withoutMemo, TRACKED, "testnet");
-    expect(mapped).not.toBeNull();
-    expect(mapped!.donationId).toBeNull();
-  });
-
   it("filters out native XLM payments", () => {
-    const native: HorizonPaymentRecord = {
+    const native: StellarPaymentRecord = {
       ...PAYMENT_FIXTURE,
       asset_type: "native",
     };
-    delete (native as Partial<HorizonPaymentRecord>).asset_code;
-    delete (native as Partial<HorizonPaymentRecord>).asset_issuer;
+    delete (native as Partial<StellarPaymentRecord>).asset_code;
+    delete (native as Partial<StellarPaymentRecord>).asset_issuer;
     expect(mapPaymentRecord(native, TRACKED, "testnet")).toBeNull();
   });
 
   it("filters out a same-code asset from an untracked issuer", () => {
-    const impostor: HorizonPaymentRecord = {
+    const impostor: StellarPaymentRecord = {
       ...PAYMENT_FIXTURE,
       asset_issuer: "GCAXLW5AR7QYQQ7ZTHBHLB7FNS44ELEFSQEUDWK24UGHTLD5GBKPTSOB",
     };
@@ -156,7 +70,7 @@ describe("mapPaymentRecord", () => {
   });
 
   it("filters out non-payment operations", () => {
-    const trustline: HorizonPaymentRecord = {
+    const trustline: StellarPaymentRecord = {
       ...PAYMENT_FIXTURE,
       type: "change_trust",
     };
@@ -164,13 +78,13 @@ describe("mapPaymentRecord", () => {
   });
 
   it("keeps path payments that deliver a tracked asset", () => {
-    const pathPayment: HorizonPaymentRecord = {
+    const pathPayment: StellarPaymentRecord = {
       ...PAYMENT_FIXTURE,
       type: "path_payment_strict_send",
     };
     const mapped = mapPaymentRecord(pathPayment, TRACKED, "testnet");
     expect(mapped).not.toBeNull();
-    expect(mapped!.donationId).toBe("don_2026_000042");
+    expect(mapped!.asset).toEqual(EURC);
   });
 
   it("builds public-network explorer links for mainnet payments", () => {
@@ -188,19 +102,19 @@ describe("createStreamHandlers", () => {
     network: "testnet" as const,
   };
 
-  it("emits a TracedPayment for a tracked streamed record", () => {
-    const emitted: TracedPayment[] = [];
+  it("emits a SettledPayment for a tracked streamed record", () => {
+    const emitted: SettledPayment[] = [];
     const { onmessage } = createStreamHandlers({
       ...baseConfig,
       onPayment: (payment) => emitted.push(payment),
     });
     onmessage(PAYMENT_FIXTURE);
     expect(emitted).toHaveLength(1);
-    expect(emitted[0]!.donationId).toBe("don_2026_000042");
+    expect(emitted[0]!.transactionHash).toBe(PAYMENT_FIXTURE.transaction_hash);
   });
 
   it("stays silent for records in untracked assets", () => {
-    const emitted: TracedPayment[] = [];
+    const emitted: SettledPayment[] = [];
     const { onmessage } = createStreamHandlers({
       ...baseConfig,
       onPayment: (payment) => emitted.push(payment),
@@ -224,17 +138,17 @@ describe("createStreamHandlers", () => {
   });
 });
 
-describe("createHorizonListener", () => {
+describe("createPaymentReader", () => {
   it("constructs without opening a connection", () => {
-    // No network: constructing the listener must not touch Horizon.
+    // No network: constructing the reader must not touch the network API.
     // The stream itself only opens on start(), which tests never call.
-    const listener = createHorizonListener({
+    const reader = createPaymentReader({
       horizonUrl: "https://horizon-testnet.stellar.org",
       account: PAYMENT_FIXTURE.to,
       trackedAssets: TRACKED,
       network: "testnet",
       onPayment: () => undefined,
     });
-    expect(typeof listener.start).toBe("function");
+    expect(typeof reader.start).toBe("function");
   });
 });
