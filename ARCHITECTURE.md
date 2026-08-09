@@ -36,10 +36,12 @@ This file is self-contained; the link is a convenience, not a dependency.
 
 Two stacks exist; only one is the target of this repository.
 
-**Built stack (sandbox-proven, not the target).** Globadyme as PSP (one-off
-plus recurring collection) → Monerium euro stablecoin → Gnosis Safe on
-Polygon. Sandbox-shipped and e2e-tested in the platform repository. It proves
-the product; its economics and reach are why it is being replaced.
+**Built stack (sandbox-proven, not the target).** A PSP collecting one-off
+and recurring donations, settling into a euro stablecoin held in a
+multi-signature treasury on another chain. Sandbox-shipped and e2e-tested in
+the platform repository. It proves the product; its economics and reach are
+why it is being replaced, and none of it carries over — this repository is a
+rebuild, not a migration.
 
 **Stellar target stack (this repository).**
 
@@ -246,9 +248,11 @@ are native Stellar. The mechanics each piece has to respect:
   signature rather than as a wrong-network payment. All three are
   configuration, which is what makes the cutover inside Tranche 2 an
   operational step rather than a rewrite.
-- **Stablecoin issuer accounts** (source: developers.circle.com stablecoin
-  address pages). The settled asset is matched on code **and** issuer, so a
-  look-alike asset from an unknown issuer is never counted:
+- **Stablecoin issuer accounts.** These are the issuer's own published
+  Stellar addresses for the asset we settle in — a fact about the asset, not
+  an integration with any issuer product or minting service. The settled
+  asset is matched on code **and** issuer, so a look-alike asset from an
+  unknown issuer is never counted:
 
   | Role | Network | Issuer account |
   |---|---|---|
@@ -284,9 +288,9 @@ are native Stellar. The mechanics each piece has to respect:
   documented route; written confirmation is outstanding, and D5 is where it
   is proven end to end.
 - **Commercial terms** are not signed with any partner, and Foundation KYB
-  runs alongside its ANBI registration. Both sit in the kickoff work —
-  partner contracting and Foundation KYB — before Deliverable 1, rather than
-  being assumed done.
+  is not completed with any partner. Both sit in the kickoff work — partner
+  contracting and Foundation KYB — before Deliverable 1, rather than being
+  assumed done.
 
 **What none of this affects:** the wallets, the Foundation → organizer
 payments, the multi-sig approvals, and the explorer traceability are all
@@ -315,8 +319,13 @@ block a transaction. This is a designed regulatory position:
   custodian are a future milestone for when a regulated provider supports
   Stellar custody — stated as roadmap, not offered today.
 
-The receiving entity is the OpenCharities Foundation, on the ANBI track
-(Dutch public-benefit-institution status), with registration pending.
+The receiving entity is the OpenCharities Foundation. It has **applied for**
+ANBI status (the Dutch public-benefit-institution designation) and does not
+hold it: an earlier application was rejected in June 2026, the foundation's
+structure was revised in response, and a new application was filed in July
+2026. No decision has been issued. ANBI status is not claimed anywhere in
+this submission, no tax-deductibility is offered on its basis, and nothing in
+this Build depends on the outcome.
 
 ## Explicitly out of scope
 

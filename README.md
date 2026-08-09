@@ -27,9 +27,8 @@ are already in the Netherlands and in Namibia.
 
 **Team:** a two-person founding team — Thijs van Holthuijsen
 (product/engineering) and Jelle (regulatory) — who built and e2e-tested
-OpenCharities' current donation rail in sandbox on other infrastructure
-(Globadyme → Monerium → Gnosis Safe on Polygon). This repository is where
-that rail is rebuilt on Stellar.
+OpenCharities' current donation rail in sandbox on other infrastructure.
+This repository is where that rail is rebuilt on Stellar.
 
 **Docs index**
 
@@ -251,7 +250,7 @@ Stated plainly so reviewers can hold us to it:
   partner in writing (Aug 2026). The off-ramp is the documented route in the
   other direction and is not confirmed in writing yet.
 - **Not yet signed.** Commercial terms are not signed with any partner, and
-  Foundation KYB runs alongside its ANBI registration — which is why partner
+  Foundation KYB is not completed with any partner — which is why partner
   contracting and KYB sit in the kickoff work before D1 rather than being
   assumed done.
 
