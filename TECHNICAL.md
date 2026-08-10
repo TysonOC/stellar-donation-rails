@@ -18,7 +18,7 @@ Everything marked "Planned" below is exactly that.
 | Stellar | `@stellar/stellar-sdk` 16.x | The only runtime dependency |
 | Tests | Vitest | Offline by construction (see Testing) |
 | PSP | Payment service provider (e.g. Stripe) — webhook intake implemented without a vendor SDK | Plain HMAC-SHA256 per the documented scheme keeps the dependency surface at three packages |
-| Custody | Embedded self-custodial Stellar wallets (e.g. Privy), created and owned by each organization; provider capability is address derivation + raw Ed25519 sign | Interfaces and multi-sig helpers in `src/privy/`; live implementation lands with D1/D3 |
+| Custody | Embedded self-custodial Stellar wallets (e.g. Privy), created and owned by each organization; provider capability is address derivation + raw Ed25519 sign | Interfaces and signer-policy helpers in `src/privy/`; live implementation lands with D1/D3 |
 | Fiat edges | Regulated on/off-ramp partner (e.g. Bridge) — the organization's own virtual account converts settled fiat to a stablecoin delivered to its own Stellar address; the reverse leg converts stablecoin from the organizer's own wallet into local fiat | Client stub in `src/bridge/` |
 | Network config | API endpoint + network passphrase + stablecoin issuer, per environment | The only difference between testnet and mainnet; see `.env.example` |
 
@@ -29,11 +29,11 @@ Everything marked "Planned" below is exactly that.
 | Payment-webhook intake — HMAC signature verification + typed `DonationEvent` parsing | `src/stripe/` | Stub, tested | D1 |
 | Ramp-partner client — the organization's virtual account + transfer status, injected `fetch`, discriminated-union results | `src/bridge/` | Stub, tested | D1 / D5 |
 | Settled-payment reader — per-account payment records, tracked-asset filtering on code + issuer, explorer deep links | `src/stellar/` | Stub, tested | D1 / D2 |
-| Custody layer — organization-created wallets, email-code sign-in, signature collection, multi-sig signer sets | `src/privy/` | Typed interfaces + tested multi-sig helpers | D1 / D3 |
+| Custody layer — organization-created wallets, email-code sign-in, signature collection, signer sets (multi-sig on organization wallets, single-signer on the pilot initiative wallets) | `src/privy/` | Typed interfaces + tested signer-policy helpers | D1 / D3 |
 | Traceability ledger — reconciles each donation to its on-chain payment from ramp transfer records | `src/ledger/` | Planned — T1 (D2) | D2 |
 | Traceability pages — donor status URL + public per-initiative pages with explorer links | `src/web/` | Planned — T1/T2 | D2 / D4 |
-| Payment flow — Stellar transaction building, multi-sig signature collection, submission with classified retry + off-ramp orchestration | `src/payments/` | Planned — T2/T3 | D5 / D7 |
-| Self-serve onboarding + accountability reporting | `src/onboarding/` | Planned — T3 | D6 / D8 |
+| Payment flow — Stellar transaction building, signature collection, submission with classified retry + off-ramp orchestration | `src/payments/` | Planned — T2/T3 | D5 / D7 |
+| Self-serve initiative onboarding + accountability reporting | `src/onboarding/` | Planned — T3 | D6 / D8 |
 
 ## Planned repository tree
 
@@ -54,13 +54,14 @@ stellar-donation-rails/
 │   │                                organizer's own wallet (T2, D5)
 │   ├── [x] stellar/                 payment-reader stub → full tx layer: trustlines,
 │   │                                construction, submission (T1, D1/D2)
-│   ├── [x] privy/                   custody interfaces + multi-sig helpers → organization-created
+│   ├── [x] privy/                   custody interfaces + signer helpers → organization-created
 │   │                                wallets, email-code sign-in, signature collection (T1/T2, D1/D3)
 │   ├── [ ] ledger/                  traceability ledger: donation ↔ on-chain payment (T1, D2)
 │   ├── [ ] web/                     donor status URL (T1, D2) + public traceability pages (T2, D4)
-│   ├── [ ] payments/                transaction building, multi-sig collection, submission,
+│   ├── [ ] payments/                transaction building, signature collection, submission,
 │   │                                off-ramp (T2, D5 · T3, D7)
-│   └── [ ] onboarding/              self-serve KYB → own wallet → live donation page (T3, D6)
+│   └── [ ] onboarding/              self-serve initiative onboarding: KYB → the initiative's
+│                                    own wallet → live donation page (T3, D6)
 │                                    + accountability reporting (T3, D8)
 ├── [ ] e2e/                         end-to-end suite against testnet fixtures (T2, D4)
 ├── [ ] .github/workflows/           public CI — deliberately arrives with D4, which promises it
@@ -82,9 +83,9 @@ comment for the design constraints it commits to:
   ledger: tracked asset (code **and** issuer checked), from/to,
   decimal-string amount (never parsed to float), transaction hash, operation
   id (the ingestion idempotency key) and a Stellar Expert deep link.
-  Deliberately carries no donation reference: payments have no memo, and the
-  donation ↔ payment binding is made in our ledger against the ramp partner's
-  transfer records.
+  Deliberately carries no donation reference: the payment is a plain payment,
+  and the donation ↔ payment binding is made in our ledger (D2) against the
+  ramp partner's transfer records.
 - **`BridgeResult<T>` / `BridgeClient`** (`src/bridge/client.ts`) —
   discriminated-union results (`http` / `network` / `parse` / `config`),
   injected `fetch`, idempotency keys on creation calls.
@@ -93,17 +94,22 @@ comment for the design constraints it commits to:
   `WalletCreation` (`createWallet` takes the owner's session, so a wallet
   cannot exist before its owner does — there is deliberately no server-only
   creation call), `StellarSignatureCollector` (one signer's approval → one
-  Ed25519 signature over the 32-byte transaction hash), `MultisigPolicy` /
-  `MultisigConfiguration` (the named signer set and the `setOptions`
-  operation that applies it), and `WalletBalanceReader` (balances read from
-  the public ledger).
-- **Multi-sig helpers** (`src/privy/wallets.ts`, implemented and tested) —
-  `validateMultisigPolicy` rejects a signer set any single signer could
-  satisfy alone, along with duplicate signers, out-of-range weights and
-  unreachable thresholds; `hasSufficientSignatures` applies the network's own
-  rules (unknown signers count for nothing, a repeated signer counts once) so
-  an envelope is never submitted that Stellar would reject as underweight;
-  `minimumSignerCount` and `totalSignerWeight` back both.
+  Ed25519 signature over the 32-byte transaction hash), `WalletSignerModel`
+  (`organization` or `pilot_initiative` — carried on the wallet and fixed at
+  creation), `MultisigPolicy` / `MultisigConfiguration` (the named signer set
+  and the `setOptions` operation that applies it), and `WalletBalanceReader`
+  (balances read from the public ledger).
+- **Signer-policy helpers** (`src/privy/wallets.ts`, implemented and tested)
+  — `validateSignerPolicy` validates a signer set against the wallet's own
+  model: on an `organization` wallet it rejects a set any single signer could
+  satisfy alone, on a `pilot_initiative` wallet a single approving signer is
+  the intended arrangement and passes. The structural checks — duplicate
+  signers, out-of-range weights, unreachable thresholds — apply to both.
+  `validateMultisigPolicy` is the organization rule on its own.
+  `hasSufficientSignatures` applies the network's own rules (unknown signers
+  count for nothing, a repeated signer counts once) so an envelope is never
+  submitted that Stellar would reject as underweight, whichever model the
+  wallet runs; `minimumSignerCount` and `totalSignerWeight` back all of it.
 
 The submission path those interfaces feed (lands with D2, orchestrated from
 `src/payments/` in D5/D7) is deliberately narrow: one writer per source
@@ -149,21 +155,31 @@ The custody model in operational terms:
   deliberately defines none.
 - **Creation ordering.** `createWallet` requires the owner's live session, so
   there is no window in which a wallet exists under OpenCharities' control
-  and is later handed over. Trustline setup and the multi-sig signer set are
-  likewise owner-signed operations.
-- **Multi-sig approval.** Several named signers must approve before a payment
-  leaves an organization's wallet. Stellar enforces the threshold at the
-  network level; our code refuses to submit below it and refuses to configure
-  a policy one signer could satisfy alone.
+  and is later handed over. Trustline setup and the signer set are likewise
+  owner-signed operations.
+- **Approval, per signer model.** On **organization wallets** — the
+  OpenCharities Foundation now, other foundations and organizations as they
+  onboard — several named signers must approve before a payment leaves.
+  Stellar enforces the threshold at the network level; our code refuses to
+  submit below it and refuses to configure an organization policy one signer
+  could satisfy alone. The **two pilot initiative wallets are single-signer**:
+  the same self-custody and the same network-enforced threshold check, met by
+  one approval. `signerModel` is set at wallet creation and decides which
+  rule `validateSignerPolicy` applies.
 - **Server-side guardrails are soft by design.** The wallet provider's policy
   engine does not cover Stellar, so destination allowlists and amount checks
   live in our backend. An organization that exports its key and bypasses us
   moves *its own money* — that possibility is the self-custody position, not
   a hole in it.
 - **Honest caveats.** Lost access to a signer's email is the hardest recovery
-  case; the multi-sig signer set is what keeps a single lost signer from
-  freezing an organization's funds, and signer rotation is an owner-signed
-  `setOptions` operation. The "shared control ≠ control" MiCA reading awaits
+  case. On an organization wallet the multi-sig signer set is what keeps a
+  single lost signer from freezing the funds, and signer rotation is an
+  owner-signed `setOptions` operation. That mitigation does not apply to the
+  single-signer pilot initiative wallets, where the one signer losing access
+  is a real failure mode — one of the reasons the pilot is deliberately small
+  and hand-run, and a reason an initiative that grows into an onboarded
+  organization moves to a multi-sig signer set. The "shared control ≠
+  control" MiCA reading awaits
   Dutch counsel sign-off, tracked openly in
   [ARCHITECTURE.md](ARCHITECTURE.md#regulatory-posture).
 - **Secrets hygiene.** No real values are ever committed; `.env.example` is

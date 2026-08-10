@@ -9,7 +9,8 @@ import {
   type TrackedAsset,
 } from "./payments";
 
-// Circle's testnet EURC/USDC issuers, used here purely as fixture data.
+// Published EURC/USDC issuer accounts on the test network, used here purely
+// as fixture data.
 const EURC: TrackedAsset = {
   code: "EURC",
   issuer: "GB3Q6QDZYTHWT7E5PVS3W7FUT5GVAFC5KSZFFLPU25GO7VTC3NM2ZTVO",

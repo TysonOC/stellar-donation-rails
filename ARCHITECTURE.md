@@ -1,7 +1,7 @@
 # Architecture
 
 This file mirrors the architecture of the OpenCharities SCF Build submission
-as filed (9 Aug 2026). It keeps the discipline of the internal decision
+(Aug 2026). It keeps the discipline of the internal decision
 record: **decided** and **open** are never mixed, and nothing is asserted as
 built that is not built. Today nothing in this repository runs — see
 [README.md](README.md) for the honest build status.
@@ -36,12 +36,13 @@ This file is self-contained; the link is a convenience, not a dependency.
 
 Two stacks exist; only one is the target of this repository.
 
-**Built stack (sandbox-proven, not the target).** A PSP collecting one-off
+**Previous stack (sandbox-proven, not the target).** A PSP collecting one-off
 and recurring donations, settling into a euro stablecoin held in a
-multi-signature treasury on another chain. Sandbox-shipped and e2e-tested in
-the platform repository. It proves the product; its economics and reach are
-why it is being replaced, and none of it carries over — this repository is a
-rebuild, not a migration.
+multi-signature treasury on another chain. Shipped to the providers' sandbox
+and e2e-tested in the platform repository. It proves the product; its
+economics and reach are why it is being replaced, and none of it carries
+over — this repository is a rebuild, not a migration. It is background on the
+team, not a stage of this Build.
 
 **Stellar target stack (this repository).**
 
@@ -59,11 +60,13 @@ The Foundation's own virtual account (e.g. Bridge)              (src/bridge/)
   │  balance of its own
   ▼
 The Foundation's own non-custodial Stellar wallet               (src/privy/)
-  │  native Stellar payment, built, signed and submitted by
+  │  multi-sig: several named board signers approve before money
+  │  leaves. Native Stellar payment, built and submitted by
   │  OpenCharities' own Stellar layer                          (src/stellar/)
   ▼
 Initiative organizer's own non-custodial Stellar wallet
-  │  multi-sig: several named signers approve before money leaves
+  │  self-custodial too; the two pilot initiative wallets have a
+  │  single approving signer
   ▼
 Off-ramp: stablecoin out of the organizer's own wallet, through the
 regulated and licensed ramp partner, into local fiat — global
@@ -75,7 +78,8 @@ fiat checkout through a payment service provider; a regulated on/off-ramp
 partner on both fiat edges. Rationale for Stellar: sub-cent fees and ~5
 second finality make a €5 gift and a €50k transfer cost effectively the same;
 settlement in an established fiat-backed stablecoin; public verifiability;
-native multi-signature accounts with real owners, which is what lets custody
+native accounts with real owners and network-enforced signer sets — including
+multi-signature where an organization needs it — which is what lets custody
 sit with the organizations rather than with us.
 
 ### Why an organization-owned wallet is the on-ramp destination
@@ -112,22 +116,37 @@ to our servers.
    by us, signed by the owner — establishes the trustline to the stablecoin
    issuer. Until that trustline exists the account cannot receive the asset
    at all, so this strictly precedes pointing any ramp payout at the address.
-4. **Multi-sig signer set.** On organization wallets, several named signers
-   (board members, a treasurer, a second director) are added to the account
-   with weights and a threshold, so a payment cannot leave on one person's
-   say-so. The signer-set change is itself a Stellar `setOptions` operation
-   the owner signs.
+4. **Signer set, matched to the wallet.** How many approvals a payment needs
+   is a property of the wallet, not one universal rule. On **organization
+   wallets** — the OpenCharities Foundation now, other foundations and
+   organizations as they onboard — several named signers (board members, a
+   treasurer, a second director) are added to the account with weights and a
+   threshold, so a payment cannot leave on one person's say-so: the on-chain
+   equivalent of a two-signature bank mandate. The **two pilot initiative
+   wallets are single-signer**, with one approving signer, because that is
+   what a small initiative can actually operate; an initiative that later
+   onboards as an organization moves to the multi-sig arrangement. Either
+   way the signer-set change is a Stellar `setOptions` operation the owner
+   signs, and self-custody is identical — only the number of required
+   signatures differs.
 5. **Spending.** OpenCharities builds the transaction and presents it for
-   approval; each named signer approves in the white-label UI; the envelope
-   is submitted only once the collected signatures meet the account's
-   threshold. OpenCharities holds no signer key and cannot produce a
-   signature at any point.
+   approval; each of the wallet's named signers approves in the white-label
+   UI; the envelope is submitted only once the collected signatures meet the
+   account's threshold. OpenCharities holds no signer key and cannot produce
+   a signature at any point.
 
 The wallet provider's role is deliberately narrow: key management (sharded,
 reconstituted only inside a TEE) and raw Ed25519 signing over a transaction
 hash we supply. It supports Stellar at "Tier 2" — address derivation and
 raw-sign — which is precisely why the entire Stellar transaction layer below
 is OpenCharities' own engineering, funded by this award.
+
+**When this layer arrives.** The Foundation's own non-custodial wallet is
+created in D1 and receives live donations on Stellar mainnet from tranche 1
+(week 6). D3 (tranche 2) does not create it: D3 hardens and productises the
+custody layer around it — the signing configuration, the email-code sign-in
+UI in OpenCharities' white-label interface, and wallet provisioning for
+initiative organizers.
 
 ## Donation flow: sequence
 
@@ -146,18 +165,20 @@ is OpenCharities' own engineering, funded by this award.
 5. The traceability ledger reconciles the donation to that on-chain payment
    by matching the ramp partner's transfer record — amount, currency, timing,
    transfer id, and the destination transaction hash the partner reports —
-   against the observed Stellar payment. **No memo or on-chain reference is
-   used**; the reconciliation is ours, in our ledger, auditable against the
-   partner's records. The donor gets a shareable status URL showing the full
-   chain with its real Stellar transaction references (D2).
+   against the observed Stellar payment. The reconciliation is ours, in our
+   ledger (D2), auditable against the partner's records; the on-chain payment
+   itself stays a plain payment carrying no reference of ours. The donor gets
+   a shareable status URL showing the full chain with its real Stellar
+   transaction references (D2).
 
 ## Disbursement and off-ramp: sequence
 
 1. OpenCharities constructs a native Stellar payment from the Foundation's
    wallet to the initiative organizer's own wallet — amount and stablecoin
-   asset, no memo, nothing but a plain payment between two owned accounts.
+   asset, nothing but a plain payment between two owned accounts.
 2. The transaction is presented for approval in the white-label UI. Each
-   named signer of the sending wallet approves; each approval produces a
+   named signer of the sending wallet approves — several board signers here,
+   because the Foundation's wallet is multi-sig; each approval produces a
    signature over the 32-byte transaction hash. OpenCharities cannot produce
    any of those signatures itself.
 3. Once the collected signature weight meets the account's threshold, we
@@ -168,8 +189,9 @@ is OpenCharities' own engineering, funded by this award.
    public per-initiative page are updated with the transaction hash and
    explorer link.
 5. **Off-ramp.** When an organizer wants local fiat, the stablecoin leaves
-   its own multi-sig wallet — its own signers approving — and the regulated,
-   licensed ramp partner converts it into local fiat. This is global: it is
+   its own wallet — its own signer approving, one signer on the pilot
+   initiative wallets — and the regulated, licensed ramp partner converts it
+   into local fiat. This is global: it is
    not tied to one currency, one region, or one banking arrangement. Unlike
    the on-ramp, this route is documented but not confirmed in writing with
    the partner yet.
@@ -184,10 +206,12 @@ landing in this repository:
   `@stellar/stellar-sdk`, hashes prepared for raw signing, signed envelopes
   submitted to the network.
 - **Trustline and signer-set operations** — `changeTrust` at wallet setup and
-  `setOptions` for the multi-sig signer set, both executed by the wallet
+  `setOptions` for the account's signer set, both executed by the wallet
   owner.
 - **Signature collection** — one approval per named signer, with the weight
-  arithmetic that decides when an envelope may be submitted
+  arithmetic that decides when an envelope may be submitted, and validation
+  of the signer set against the wallet's own model — multi-sig for
+  organizations, single-signer for the pilot initiatives
   (`src/privy/wallets.ts`).
 - **Reading settled payments back** — our own read of the public ledger,
   independent of any provider's API. The stub covers record mapping and asset
@@ -219,10 +243,13 @@ are native Stellar. The mechanics each piece has to respect:
   organizers never need to hold XLM.
 - **Multi-signature.** Stellar accounts carry a signer set with per-signer
   weights and low/medium/high thresholds. A payment is a medium-threshold
-  operation, so "several named signers must approve" is enforced by the
-  network itself, not only by our UI. Our code refuses to submit an envelope
-  whose collected weight is below the threshold, and refuses to configure a
-  policy any single signer could satisfy alone.
+  operation, so on an organization wallet "several named signers must
+  approve" is enforced by the network itself, not only by our UI. Our code
+  refuses to submit an envelope whose collected weight is below the
+  threshold — for every wallet — and refuses to configure an organization
+  policy any single signer could satisfy alone. The two pilot initiative
+  wallets run a single-signer set on the same mechanism; the threshold check
+  is identical, the threshold is just met by one approval.
 - **Sequence numbers.** Each account has a single monotonically advancing
   sequence number, so envelopes from one wallet are built and submitted
   through a single writer per account: load the current sequence, build,
@@ -238,16 +265,18 @@ are native Stellar. The mechanics each piece has to respect:
   fresh time bounds, and after a submission timeout we look the transaction
   hash up to establish whether it already succeeded before constructing
   anything new.
-- **No memos.** Payments carry no OpenCharities reference. Reconciliation is
-  done in our ledger against the ramp partner's transfer records, which keeps
-  the on-chain objects plain and keeps the correlation in a place an auditor
-  can check against both sides.
+- **Plain payments.** Payments carry no OpenCharities reference of any kind.
+  Each donation is reconciled to its on-chain payment in our own ledger (D2)
+  against the ramp partner's transfer records, which keeps the on-chain
+  objects plain and keeps the correlation in a place an auditor can check
+  against both sides.
 - **Network selection.** Testnet and mainnet differ by API endpoint, network
   passphrase and stablecoin issuer account. The passphrase is mixed into the
   transaction hash that gets signed, so a mismatch fails as an invalid
   signature rather than as a wrong-network payment. All three are
-  configuration, which is what makes the cutover inside Tranche 2 an
-  operational step rather than a rewrite.
+  configuration. The Foundation leg runs on mainnet from Tranche 1; the
+  initiative leg is validated on the test network in Tranche 2 and cut over
+  to live inside that tranche — an operational step rather than a rewrite.
 - **Stablecoin issuer accounts.** These are the issuer's own published
   Stellar addresses for the asset we settle in — a fact about the asset, not
   an integration with any issuer product or minting service. The settled
@@ -285,16 +314,22 @@ are native Stellar. The mechanics each piece has to respect:
 
 - **The off-ramp is not confirmed in writing.** Stablecoin out of an
   organizer's own wallet into local fiat through the licensed partner is the
-  documented route; written confirmation is outstanding, and D5 is where it
-  is proven end to end.
+  documented route — global, regulated and licensed through that partner, not
+  tied to one currency, region, or banking arrangement. Written confirmation
+  is outstanding, and D5 is where it is proven end to end.
+- **Physical cash corridor, region-contingent.** Where the ramp partner has
+  no off-ramp in an initiative's region, a physical cash-out through
+  MoneyGram is the complement (D7). Whether it is needed depends on the
+  region; the Namibia pilot initiative is the live case. Nothing is
+  contracted with MoneyGram today.
 - **Commercial terms** are not signed with any partner, and Foundation KYB
   is not completed with any partner. Both sit in the kickoff work — partner
   contracting and Foundation KYB — before Deliverable 1, rather than being
   assumed done.
 
 **What none of this affects:** the wallets, the Foundation → organizer
-payments, the multi-sig approvals, and the explorer traceability are all
-native Stellar constructs under our own code.
+payments, the on-chain signer approvals, and the explorer traceability are
+all native Stellar constructs under our own code.
 
 ## Regulatory posture
 
@@ -329,12 +364,13 @@ this Build depends on the outcome.
 
 ## Explicitly out of scope
 
-- **Mass payouts.** The Stellar Disbursement Platform is a mass-payout tool.
-  There is no mass-payout use case in this grant, so SDP is a future item —
-  it is not part of any deliverable here.
-- **Physical cash corridors.** MoneyGram is the optional complement to the
-  ramp partner where the partner has no off-ramp and an organizer needs
-  physical cash-out. Optional exploration inside Tranche 3, with no budget
-  line attached.
+- **Opening the platform to more foundations.** This Build serves the
+  OpenCharities Foundation and the initiatives inside it. Onboarding other
+  foundations is the subject of a following grant round, not a promise here.
 - **Conditional or milestone-gated release of funds.** That is escrow-style
   logic; nothing here designs or funds it.
+- **Mass payouts.** The Stellar Disbursement Platform is a mass-payout tool.
+  There is no mass-payout use case in this grant, so it is a future item —
+  not a corridor mechanism, and not part of any deliverable here. The
+  corridor complement to the ramp partner is a physical cash-out through
+  MoneyGram (in scope in D7), not SDP.

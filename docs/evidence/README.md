@@ -15,8 +15,10 @@ measure, verbatim** to its status and evidence, so a reviewer can grade the
 tranche from this folder alone. Evidence is only ever appended, never
 reworded after the fact.
 
-Tranche 1 evidence is sandbox by design — that is what the deliverables
-promise. Real-money transaction hashes start in tranche 2.
+Tranche 1 evidence is mainnet by design — that is what the deliverables
+promise. Real-money transaction hashes start there, with the donation leg;
+tranche 2 adds the initiative leg, validated on the test network before it is
+cut over to live.
 
 Each report follows this template:
 

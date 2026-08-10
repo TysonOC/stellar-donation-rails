@@ -6,8 +6,8 @@
  * on-ramp delivery target) and Deliverable 3 (organizations create their own
  * wallets: KYB onboarding → wallet created by the organization in the
  * white-label UI → email-code sign-in → trustline signed by the owner →
- * multi-sig signer set). The signing glue also serves every later deliverable
- * that moves money (D4, D5, D7).
+ * signer set). The signing glue also serves every later deliverable that
+ * moves money (D4, D5, D7).
  *
  * Why interfaces plus pure helpers, no implementation: Privy supports Stellar
  * at its "Tier 2" — address derivation and raw Ed25519 signing over a hash the
@@ -16,7 +16,7 @@
  * down the contract the implementation must satisfy; the implementation lands
  * with D1/D3 and is exercised against Privy's real API, never a mock of our
  * own invention. The helpers below are the parts that are pure logic — hash
- * validation and multi-sig weight arithmetic — so they are implemented and
+ * validation and signer-weight arithmetic — so they are implemented and
  * tested here.
  *
  * Design constraints, stated so reviewers can hold us to them:
@@ -29,11 +29,18 @@
  *   authenticated session belonging to a signer (email code). There is no
  *   interface here through which OC's server alone can produce a signature,
  *   and none may be added.
- * - MULTI-SIG ON ORGANIZATION WALLETS. Several named signers must approve
- *   before a payment leaves an organization's wallet. Stellar enforces this
- *   natively through the account's signer set and thresholds; this module
- *   models the signer set and the weight arithmetic that decides whether the
- *   signatures collected so far are enough to submit.
+ * - THE SIGNER MODEL IS A PROPERTY OF THE WALLET, NOT ONE UNIVERSAL RULE.
+ *   Organization wallets — the OpenCharities Foundation now, other
+ *   foundations and organizations as they onboard — are multi-sig: several
+ *   named signers must approve before a payment leaves, the way a
+ *   two-signature bank mandate works. The two pilot initiative wallets are
+ *   single-signer: self-custodial in exactly the same way, with one approving
+ *   signer. An initiative that later onboards as an organization moves to the
+ *   organization model, which is a signer-set change on its own account.
+ *   Stellar enforces either arrangement natively through the account's signer
+ *   set and thresholds; this module models the signer set and the weight
+ *   arithmetic that decides whether the signatures collected so far are
+ *   enough to submit.
  * - Privy signs a 32-byte hash; everything else — transaction construction,
  *   trustlines, signer-set changes, sequence numbers, fees, submission,
  *   reading settled payments back — is OC's Stellar layer (src/stellar/),
@@ -55,6 +62,21 @@ export type PrivyError =
   | { kind: "config"; message: string };
 
 /**
+ * Which signer arrangement a wallet runs. Self-custody is identical either
+ * way — the owner creates the wallet and holds its keys; only the number of
+ * approvals a payment needs differs.
+ *
+ * - `organization` — the OpenCharities Foundation, and other foundations and
+ *   organizations as they onboard. Multi-sig: several named signers approve
+ *   before money leaves, enforced by the account's own threshold.
+ * - `pilot_initiative` — the two pilot initiative wallets. A single approving
+ *   signer, which is what a small initiative can actually operate. An
+ *   initiative that later onboards as an organization moves to the
+ *   `organization` model via a signer-set change on its own account.
+ */
+export type WalletSignerModel = "organization" | "pilot_initiative";
+
+/**
  * A Stellar wallet created by, and owned by, an organization — the
  * OpenCharities Foundation itself, or an initiative organizer. OpenCharities
  * holds no key material for it and cannot move, block, or approve its funds.
@@ -68,6 +90,9 @@ export interface OrganizationWallet {
   stellarAddress: string;
   /** OC's internal id for the KYB'd organization that owns this wallet. */
   organizationId: string;
+  /** Multi-sig, or a single approving signer. Decides how the account's
+   * signer set is validated before it is applied on-chain. */
+  signerModel: WalletSignerModel;
   /** ISO-8601 creation timestamp, for the audit trail. */
   createdAt: string;
 }
@@ -106,6 +131,9 @@ export interface CreateWalletParams {
   session: WalletSession;
   /** OC's internal id for the organization; set only after KYB completes. */
   organizationId: string;
+  /** Multi-sig, or a single approving signer. Decided at onboarding, from
+   * what the owning entity is, not from anything OC prefers. */
+  signerModel: WalletSignerModel;
   /** Caller-supplied idempotency key; retries must not create duplicates. */
   idempotencyKey: string;
 }
@@ -131,9 +159,10 @@ export interface WalletCreation {
 }
 
 /**
- * One named signer on an organization's wallet — a board member, a treasurer,
- * a second director. `stellarAddress` is that signer's own Stellar key; weight
- * is the Stellar signer weight the account grants it.
+ * One named signer on a wallet — a board member, a treasurer, a second
+ * director on an organization wallet; the organizer on a pilot initiative
+ * wallet. `stellarAddress` is that signer's own Stellar key; weight is the
+ * Stellar signer weight the account grants it.
  */
 export interface MultisigSigner {
   /** Human-readable label shown in the approval UI, e.g. "Treasurer". */
@@ -145,9 +174,12 @@ export interface MultisigSigner {
 }
 
 /**
- * The organization's signer set and the medium threshold a payment must meet
- * before the network accepts it. Applied on-chain by a `setOptions` operation
- * that the wallet owner signs — OC constructs it, the owner authorizes it.
+ * The wallet's signer set and the medium threshold a payment must meet before
+ * the network accepts it. Applied on-chain by a `setOptions` operation that
+ * the wallet owner signs — OC constructs it, the owner authorizes it. A
+ * multi-sig organization policy and a single-signer pilot initiative policy
+ * are the same shape; they differ in the signers and threshold they carry,
+ * and in which validation rule applies (see `validateSignerPolicy`).
  */
 export interface MultisigPolicy {
   /** Total signature weight required for an outgoing payment. */
@@ -197,13 +229,37 @@ export function minimumSignerCount(policy: MultisigPolicy): number | null {
 }
 
 /**
- * Validates a signer set before it is applied on-chain. `single_signer_
- * sufficient` is a genuine failure here: an organization wallet on which one
- * person can move money on their own is not the multi-sig arrangement this
- * architecture promises.
+ * Validates a signer set before it is applied on-chain, under the rule that
+ * matches the wallet's signer model. The structural checks are the same for
+ * every wallet; what differs is whether one signer acting alone is allowed.
+ * On a `pilot_initiative` wallet it is — that is the arrangement — so
+ * `single_signer_sufficient` is not raised.
+ */
+export function validateSignerPolicy(
+  signerModel: WalletSignerModel,
+  policy: MultisigPolicy,
+): MultisigPolicyValidation {
+  return validatePolicy(policy, {
+    requireMultipleApprovers: signerModel === "organization",
+  });
+}
+
+/**
+ * Validates a multi-sig signer set — the organization-wallet rule.
+ * `single_signer_sufficient` is a genuine failure here: an organization
+ * wallet on which one person can move money on their own is not the multi-sig
+ * arrangement this architecture promises. Pilot initiative wallets are
+ * single-signer by design and are validated through `validateSignerPolicy`.
  */
 export function validateMultisigPolicy(
   policy: MultisigPolicy,
+): MultisigPolicyValidation {
+  return validatePolicy(policy, { requireMultipleApprovers: true });
+}
+
+function validatePolicy(
+  policy: MultisigPolicy,
+  { requireMultipleApprovers }: { requireMultipleApprovers: boolean },
 ): MultisigPolicyValidation {
   const problems: MultisigPolicyProblem[] = [];
   if (policy.signers.length === 0) problems.push("no_signers");
@@ -227,7 +283,7 @@ export function validateMultisigPolicy(
   if (problems.length === 0) {
     if (policy.threshold > totalSignerWeight(policy)) {
       problems.push("threshold_exceeds_total_weight");
-    } else if (minimumSignerCount(policy) === 1) {
+    } else if (requireMultipleApprovers && minimumSignerCount(policy) === 1) {
       problems.push("single_signer_sufficient");
     }
   }
@@ -275,8 +331,9 @@ export function isTransactionHashHex(value: string): boolean {
  * Signing glue — the single point where Privy touches a Stellar transaction.
  * OC builds the transaction (src/stellar/), computes its 32-byte network hash,
  * and presents it to each signer for approval; this call turns one signer's
- * approval into an Ed25519 signature. Multi-sig means this is called once per
- * signer until `hasSufficientSignatures` holds.
+ * approval into an Ed25519 signature. It is called once per signer until
+ * `hasSufficientSignatures` holds — several times on a multi-sig organization
+ * wallet, once on a single-signer pilot initiative wallet.
  */
 export interface StellarSignatureCollector {
   /**
@@ -302,7 +359,8 @@ export interface MultisigConfiguration {
   /**
    * Signs and submits the account's signer-set change. Fails with kind "auth"
    * without the owner's live session, and callers are expected to run
-   * `validateMultisigPolicy` before reaching this point.
+   * `validateSignerPolicy` for the wallet's own signer model before reaching
+   * this point.
    */
   applyPolicy(params: {
     wallet: OrganizationWallet;

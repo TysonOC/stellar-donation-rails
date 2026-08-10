@@ -13,11 +13,11 @@
  * and submit ourselves, so what this module reads is public-ledger truth.
  *
  * Reconciliation is NOT done on-chain. Payments carry no OpenCharities
- * reference of any kind — no memo convention exists in this design. A
- * donation is tied to its on-chain payment in our own ledger, by matching the
- * ramp partner's transfer records (amount, currency, timing, transfer id, and
- * the destination transaction hash it reports) against the payment observed
- * here. That keeps the on-chain objects plain native payments and keeps the
+ * reference of any kind. Every donation is reconciled to its on-chain payment
+ * in the platform ledger (Deliverable 2), by matching the ramp partner's
+ * transfer records (amount, currency, timing, transfer id, and the
+ * destination transaction hash it reports) against the payment observed here.
+ * That keeps the on-chain objects plain native payments and keeps the
  * correlation where it can be audited: our records, next to the partner's.
  *
  * Implementation note: the network read is a Horizon payments stream via

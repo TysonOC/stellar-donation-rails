@@ -1,6 +1,6 @@
 /**
- * Bridge API client — typed request/response layer for the two sandbox calls
- * the on-ramp needs first: create a virtual account, read a transfer's status.
+ * Bridge API client — typed request/response layer for the two calls the
+ * on-ramp needs first: create a virtual account, read a transfer's status.
  *
  * Bridge's role is deliberately narrow: the two FIAT EDGES only. Custody is
  * NOT Bridge — Bridge cannot custody Stellar wallets; custody is embedded
@@ -18,9 +18,9 @@
  * writing yet).
  *
  * Design constraints, stated so reviewers can hold us to them:
- * - Plain `fetch`, injected — tests run offline against fixture JSON; the
- *   real transport is only exercised against the Bridge sandbox, never
- *   silently against production.
+ * - Plain `fetch`, injected — tests run offline against fixture JSON and can
+ *   never reach Bridge. The base URL is explicit per environment, so no build
+ *   talks to production without being configured to.
  * - Every call returns a discriminated-union `BridgeResult`; nothing throws
  *   strings and no failure mode is stringly-typed.
  * - No money movement is implemented or simulated here.
@@ -89,7 +89,9 @@ export interface CreateVirtualAccountParams {
 export interface BridgeClientConfig {
   /** From BRIDGE_API_KEY. Never hardcoded, never logged. */
   apiKey: string;
-  /** Defaults to the Bridge sandbox. Production URL arrives with D6. */
+  /** Defaults to the Bridge sandbox for local development. The production
+   *  URL is configured explicitly and is in use from D1, where donations
+   *  land on Stellar mainnet. */
   baseUrl?: string;
   /** Injected transport; defaults to global fetch. Tests pass a mock. */
   fetchImpl?: typeof fetch;

@@ -5,6 +5,7 @@ import {
   minimumSignerCount,
   totalSignerWeight,
   validateMultisigPolicy,
+  validateSignerPolicy,
   type MultisigPolicy,
 } from "./wallets";
 
@@ -23,6 +24,12 @@ const TWO_OF_THREE: MultisigPolicy = {
     { label: "Treasurer", stellarAddress: TREASURER, weight: 1 },
     { label: "Secretary", stellarAddress: SECRETARY, weight: 1 },
   ],
+};
+
+/** A pilot initiative wallet: self-custodial, one approving signer. */
+const SINGLE_SIGNER: MultisigPolicy = {
+  threshold: 1,
+  signers: [{ label: "Organizer", stellarAddress: CHAIR, weight: 1 }],
 };
 
 describe("multisig policy validation", () => {
@@ -91,7 +98,59 @@ describe("multisig policy validation", () => {
   });
 });
 
+describe("signer policy per wallet signer model", () => {
+  it("accepts a single-signer policy on a pilot initiative wallet", () => {
+    expect(validateSignerPolicy("pilot_initiative", SINGLE_SIGNER)).toEqual({
+      ok: true,
+    });
+    expect(minimumSignerCount(SINGLE_SIGNER)).toBe(1);
+  });
+
+  it("rejects that same policy on an organization wallet", () => {
+    expect(validateSignerPolicy("organization", SINGLE_SIGNER)).toEqual({
+      ok: false,
+      problems: ["single_signer_sufficient"],
+    });
+    expect(validateMultisigPolicy(SINGLE_SIGNER)).toEqual({
+      ok: false,
+      problems: ["single_signer_sufficient"],
+    });
+  });
+
+  it("accepts a multi-sig policy under either model", () => {
+    expect(validateSignerPolicy("organization", TWO_OF_THREE)).toEqual({
+      ok: true,
+    });
+    expect(validateSignerPolicy("pilot_initiative", TWO_OF_THREE)).toEqual({
+      ok: true,
+    });
+  });
+
+  it("still applies the structural checks to a pilot initiative wallet", () => {
+    const validation = validateSignerPolicy("pilot_initiative", {
+      threshold: 3,
+      signers: [{ label: "Organizer", stellarAddress: CHAIR, weight: 1 }],
+    });
+    expect(validation).toEqual({
+      ok: false,
+      problems: ["threshold_exceeds_total_weight"],
+    });
+    expect(validateSignerPolicy("pilot_initiative", { threshold: 0, signers: [] }).ok).toBe(
+      false,
+    );
+  });
+});
+
 describe("hasSufficientSignatures", () => {
+  it("is satisfied by the organizer's single approval on a pilot wallet", () => {
+    expect(
+      hasSufficientSignatures(SINGLE_SIGNER, [
+        { signerAddress: CHAIR, signatureHex: "aa" },
+      ]),
+    ).toBe(true);
+    expect(hasSufficientSignatures(SINGLE_SIGNER, [])).toBe(false);
+  });
+
   it("is false with one of the two required approvals", () => {
     expect(
       hasSufficientSignatures(TWO_OF_THREE, [
