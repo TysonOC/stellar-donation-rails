@@ -17,7 +17,7 @@ This file is self-contained; the link is a convenience, not a dependency.
   No donor or organization touches a seed phrase, gas, or the word "crypto."
   The flow is invisible; the ecosystem choice is not — the platform openly
   builds on and credits Stellar.
-- **Self-custody is the moat.** Every organization creates and owns its own
+- **Non-custody is the moat.** Every organization creates and owns its own
   Stellar wallet. OpenCharities never holds keys and cannot move, block, or
   approve an organization's funds. That is the strongest available
   non-custody position, and it is what makes every transfer a real
@@ -56,8 +56,9 @@ Payment service provider (e.g. Stripe)                          (src/stripe/)
   ▼
 The Foundation's own virtual account (e.g. Bridge)              (src/bridge/)
   │  converts incoming fiat into a stablecoin on Stellar and delivers
-  │  it to an external Stellar address; the partner holds no Stellar
-  │  balance of its own
+  │  it to an external Stellar address; the partner's custody does
+  │  not currently support Stellar assets, so converted funds settle
+  │  straight into a wallet the organization owns itself
   ▼
 The Foundation's own non-custodial Stellar wallet               (src/privy/)
   │  multi-sig: several named board signers approve before money
@@ -65,14 +66,14 @@ The Foundation's own non-custodial Stellar wallet               (src/privy/)
   │  OpenCharities' own Stellar layer                          (src/stellar/)
   ▼
 Initiative organizer's own non-custodial Stellar wallet
-  │  self-custodial too; the two pilot initiative wallets have a
-  │  single approving signer
+  │  non-custodial too; the two pilot initiative wallets start
+  │  with a single approving owner
   ▼
 Off-ramp: stablecoin out of the organizer's own wallet, through the
 regulated and licensed ramp partner, into local fiat — global
 ```
 
-Decided: Stellar as the chain; embedded **self-custodial wallets that
+Decided: Stellar as the chain; embedded **non-custodial wallets that
 organizations create and own themselves** as the custody layer; an ordinary
 fiat checkout through a payment service provider; a regulated on/off-ramp
 partner on both fiat edges. Rationale for Stellar: sub-cent fees and ~5
@@ -86,19 +87,21 @@ sit with the organizations rather than with us.
 
 The Foundation holds its own virtual account at the ramp partner. Donor money
 settles from the PSP into that account, converts to a stablecoin
-automatically, and is delivered to an external Stellar address. The partner
-does not hold Stellar balances — it converts and pays out to an address it
-does not control. That constraint is the reason the architecture looks the
-way it does: the only sensible destination is a Stellar account the
-Foundation itself owns. There is no intermediate provider-held balance
-between the donor's payment and the Foundation's own wallet.
+automatically, and is delivered to an external Stellar address. The
+partner's custody does not currently support Stellar assets, which is why
+converted funds settle directly into the organization's own non-custodial
+wallet — it converts and pays out to an address it does not control. That
+constraint is the reason the architecture looks the way it does: the only
+sensible destination is a Stellar account the Foundation itself owns. There
+is no intermediate provider-held balance between the donor's payment and the
+Foundation's own wallet.
 
 This on-ramp mechanism is confirmed with the ramp partner in writing (Aug
 2026).
 
 ## Custody model — organizations create and own their wallets
 
-The custody layer is embedded self-custodial Stellar wallets, **created by
+The custody layer is embedded non-custodial Stellar wallets, **created by
 the organizations themselves through the OpenCharities platform**.
 OpenCharities does not pre-create wallets and does not hand control over
 afterwards; there is no moment at which a funded or fundable wallet answers
@@ -122,13 +125,13 @@ to our servers.
    organizations as they onboard — several named signers (board members, a
    treasurer, a second director) are added to the account with weights and a
    threshold, so a payment cannot leave on one person's say-so: the on-chain
-   equivalent of a two-signature bank mandate. The **two pilot initiative
-   wallets are single-signer**, with one approving signer, because that is
-   what a small initiative can actually operate; an initiative that later
-   onboards as an organization moves to the multi-sig arrangement. Either
-   way the signer-set change is a Stellar `setOptions` operation the owner
-   signs, and self-custody is identical — only the number of required
-   signatures differs.
+   equivalent of a two-signature bank mandate. The **two pilot initiatives,
+   individually led, start with a single approving owner**, because that is
+   what a small initiative can actually operate; they move to multiple
+   signers as they formalize. Either way the signer-set change is a Stellar
+   `setOptions` operation the owner signs, and the non-custodial position is
+   identical — only the number of required signatures differs. Single-signer
+   is not a weaker form of it.
 5. **Spending.** OpenCharities builds the transaction and presents it for
    approval; each of the wallet's named signers approves in the white-label
    UI; the envelope is submitted only once the collected signatures meet the
@@ -142,11 +145,11 @@ raw-sign — which is precisely why the entire Stellar transaction layer below
 is OpenCharities' own engineering, funded by this award.
 
 **When this layer arrives.** The Foundation's own non-custodial wallet is
-created in D1 and receives live donations on Stellar mainnet from tranche 1
-(week 6). D3 (tranche 2) does not create it: D3 hardens and productises the
-custody layer around it — the signing configuration, the email-code sign-in
-UI in OpenCharities' white-label interface, and wallet provisioning for
-initiative organizers.
+created in D1 and receives donations from tranche 1. D4 (tranche 2) does not
+create it: D4 productises the onboarding and custody layer around it — KYB,
+the email-code sign-in UI in OpenCharities' white-label interface, and
+initiative organizers creating their own wallets with their own keys and
+signers.
 
 ## Donation flow: sequence
 
@@ -166,10 +169,11 @@ initiative organizers.
    by matching the ramp partner's transfer record — amount, currency, timing,
    transfer id, and the destination transaction hash the partner reports —
    against the observed Stellar payment. The reconciliation is ours, in our
-   ledger (D2), auditable against the partner's records; the on-chain payment
-   itself stays a plain payment carrying no reference of ours. The donor gets
-   a shareable status URL showing the full chain with its real Stellar
-   transaction references (D2).
+   ledger (D3), auditable against the partner's records; the on-chain payment
+   itself stays a plain payment carrying no reference of ours — there is no
+   memo convention and nothing on-chain to match on. The donor gets a
+   shareable status URL showing the full chain with its real Stellar
+   transaction references (D3).
 
 ## Disbursement and off-ramp: sequence
 
@@ -191,10 +195,11 @@ initiative organizers.
 5. **Off-ramp.** When an organizer wants local fiat, the stablecoin leaves
    its own wallet — its own signer approving, one signer on the pilot
    initiative wallets — and the regulated, licensed ramp partner converts it
-   into local fiat. This is global: it is
-   not tied to one currency, one region, or one banking arrangement. Unlike
-   the on-ramp, this route is documented but not confirmed in writing with
-   the partner yet.
+   into local fiat. One flow serves every currency and region the partner
+   supports: it is not tied to one currency, one region, or one banking
+   arrangement. It is demonstrated by hand in D2 and built into the
+   dashboard in D5. Unlike the on-ramp, this route is documented but not
+   confirmed in writing with the partner yet.
 
 ## Stellar-native engineering we build ourselves
 
@@ -215,11 +220,11 @@ landing in this repository:
   (`src/privy/wallets.ts`).
 - **Reading settled payments back** — our own read of the public ledger,
   independent of any provider's API. The stub covers record mapping and asset
-  filtering; D2 adds durable cursor persistence across restarts, so a restart
+  filtering; D3 adds durable cursor persistence across restarts, so a restart
   resumes from the last processed paging token rather than replaying or
   skipping payments (`src/stellar/payments.ts`).
 - **The traceability ledger** — donation ↔ on-chain reconciliation from ramp
-  transfer records and observed Stellar payments; built once, in D2, and read
+  transfer records and observed Stellar payments; built once, in D3, and read
   by everything downstream.
 - **Balance reads** — organizations see "€12,500 available", never an
   address; the number is read from the public ledger, not from a partner
@@ -248,8 +253,8 @@ are native Stellar. The mechanics each piece has to respect:
   refuses to submit an envelope whose collected weight is below the
   threshold — for every wallet — and refuses to configure an organization
   policy any single signer could satisfy alone. The two pilot initiative
-  wallets run a single-signer set on the same mechanism; the threshold check
-  is identical, the threshold is just met by one approval.
+  wallets start with a single-signer set on the same mechanism; the threshold
+  check is identical, the threshold is just met by one approval.
 - **Sequence numbers.** Each account has a single monotonically advancing
   sequence number, so envelopes from one wallet are built and submitted
   through a single writer per account: load the current sequence, build,
@@ -265,18 +270,19 @@ are native Stellar. The mechanics each piece has to respect:
   fresh time bounds, and after a submission timeout we look the transaction
   hash up to establish whether it already succeeded before constructing
   anything new.
-- **Plain payments.** Payments carry no OpenCharities reference of any kind.
-  Each donation is reconciled to its on-chain payment in our own ledger (D2)
-  against the ramp partner's transfer records, which keeps the on-chain
-  objects plain and keeps the correlation in a place an auditor can check
-  against both sides.
+- **Plain payments.** Payments carry no OpenCharities reference of any kind —
+  no memo, no memo convention, nothing on-chain to match on. Each donation is
+  reconciled to its on-chain payment in our own ledger (D3) against the ramp
+  partner's transfer records, which keeps the on-chain objects plain and
+  keeps the correlation in a place an auditor can check against both sides.
 - **Network selection.** Testnet and mainnet differ by API endpoint, network
   passphrase and stablecoin issuer account. The passphrase is mixed into the
   transaction hash that gets signed, so a mismatch fails as an invalid
   signature rather than as a wrong-network payment. All three are
-  configuration. The Foundation leg runs on mainnet from Tranche 1; the
-  initiative leg is validated on the test network in Tranche 2 and cut over
-  to live inside that tranche — an operational step rather than a rewrite.
+  configuration. The aim is to bring the donation-to-Foundation-wallet leg to
+  mainnet as early as possible inside Tranche 1; the automated platform built
+  in Tranche 2 is proven on the test network, and Tranche 3 runs it in
+  production — an operational step rather than a rewrite.
 - **Stablecoin issuer accounts.** These are the issuer's own published
   Stellar addresses for the asset we settle in — a fact about the asset, not
   an integration with any issuer product or minting service. The settled
@@ -297,7 +303,7 @@ are native Stellar. The mechanics each piece has to respect:
 
 **Decided**
 
-- **Custody:** embedded self-custodial Stellar wallets (e.g. Privy, on the
+- **Custody:** embedded non-custodial Stellar wallets (e.g. Privy, on the
   SCF Integration List), created and owned by each organization. Wallet
   creation under the owner's own session, email one-time-code sign-in, and
   raw-sign on Stellar are documented, generally available functionality.
@@ -306,9 +312,10 @@ are native Stellar. The mechanics each piece has to respect:
 - **Fiat edges:** a regulated on/off-ramp partner (e.g. Bridge). The on-ramp
   — the organization's own virtual account receives settled fiat, converts it
   to a stablecoin and delivers it to its own external Stellar address — is
-  confirmed with the partner in writing (Aug 2026). The partner does not
-  custody Stellar wallets, which is what makes an organization-owned address
-  the delivery destination.
+  confirmed with the partner in writing (Aug 2026). The partner's custody
+  does not currently support Stellar assets, which is what makes an
+  organization-owned address the delivery destination; the partner is
+  narrowed to the two fiat edges, where it is dual-licensed.
 
 **Open items**
 
@@ -316,11 +323,12 @@ are native Stellar. The mechanics each piece has to respect:
   organizer's own wallet into local fiat through the licensed partner is the
   documented route — global, regulated and licensed through that partner, not
   tied to one currency, region, or banking arrangement. Written confirmation
-  is outstanding, and D5 is where it is proven end to end.
+  is outstanding; D2 proves it by hand and D5 builds it into the product.
 - **Physical cash corridor, region-contingent.** Where the ramp partner has
   no off-ramp in an initiative's region, a physical cash-out through
-  MoneyGram is the complement (D7). Whether it is needed depends on the
-  region; the Namibia pilot initiative is the live case. Nothing is
+  MoneyGram is the optional complement in tranche 3. Whether it is needed
+  depends on the region; the Namibia pilot initiative is the live case. It
+  carries no budget line and no deliverable of its own, and nothing is
   contracted with MoneyGram today.
 - **Commercial terms** are not signed with any partner, and Foundation KYB
   is not completed with any partner. Both sit in the kickoff work — partner
@@ -349,8 +357,8 @@ block a transaction. This is a designed regulatory position:
   Donations are legally gifts to the Foundation with an allocation wish;
   ownership transfers to an organizer only at the on-chain payment to the
   organizer's own wallet.
-- **Scope honesty:** self-custody fits our Foundation and the smaller
-  organizations we target first. Larger NGOs that require a licensed
+- **Scope honesty:** the non-custodial model fits our Foundation and the
+  smaller organizations we target first. Larger NGOs that require a licensed
   custodian are a future milestone for when a regulated provider supports
   Stellar custody — stated as roadmap, not offered today.
 
@@ -372,5 +380,5 @@ this Build depends on the outcome.
 - **Mass payouts.** The Stellar Disbursement Platform is a mass-payout tool.
   There is no mass-payout use case in this grant, so it is a future item —
   not a corridor mechanism, and not part of any deliverable here. The
-  corridor complement to the ramp partner is a physical cash-out through
-  MoneyGram (in scope in D7), not SDP.
+  corridor complement to the ramp partner is an optional physical cash-out
+  through MoneyGram in tranche 3, not SDP; neither carries a budget line.

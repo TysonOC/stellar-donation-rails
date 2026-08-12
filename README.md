@@ -37,7 +37,7 @@ is rebuilt on Stellar.
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Principles, custody model, flow sequences, partner status, regulatory posture |
 | [TECHNICAL.md](TECHNICAL.md) | Stack, module breakdown, interfaces, testing, security & key management in depth |
-| [docs/deliverables/](docs/deliverables/) | One file per deliverable D1–D8: scope, measure, date, amount |
+| [docs/deliverables/](docs/deliverables/) | One file per deliverable D1–D7: scope, measure, date, amount |
 | [docs/evidence/](docs/evidence/) | Per-tranche delivery reports (`MILESTONE-N.md`) + artifacts; empty until the first deliverable completes |
 | [opencharities.com/stellar-architecture](https://opencharities.com/stellar-architecture) | Public visual version of the architecture |
 
@@ -53,8 +53,9 @@ Payment service provider (e.g. Stripe)                          (src/stripe/)
   ▼
 The Foundation's own virtual account (e.g. Bridge)              (src/bridge/)
   │  converts the incoming fiat into a stablecoin on Stellar and
-  │  delivers it to an external Stellar address — the partner holds
-  │  no Stellar balance of its own
+  │  delivers it to an external Stellar address — the partner's
+  │  custody does not currently support Stellar assets, which is
+  │  why converted funds settle straight into an owned wallet
   ▼
 The Foundation's own non-custodial Stellar wallet               (src/privy/)
   │  multi-sig: several named board signers approve before money
@@ -62,8 +63,8 @@ The Foundation's own non-custodial Stellar wallet               (src/privy/)
   │  OpenCharities' own Stellar layer                          (src/stellar/)
   ▼
 Initiative organizer's own non-custodial Stellar wallet
-  │  self-custodial too; the two pilot initiative wallets have a
-  │  single approving signer
+  │  non-custodial too; the two pilot initiative wallets start
+  │  with a single approving owner
   ▼
 Off-ramp: stablecoin out of the organizer's own wallet, through the
 regulated and licensed ramp partner, into local fiat — global
@@ -80,20 +81,21 @@ many signatures a payment needs is a property of the wallet: **organization
 wallets are multi-sig** — the OpenCharities Foundation now, other
 foundations and organizations as they onboard — with several named signers
 approving before money leaves, the way a two-signature bank mandate works.
-The **two pilot initiative wallets are single-signer**: self-custodial in
-exactly the same way, with one approving signer, which is what a small
-initiative can actually operate. An initiative that later onboards as an
-organization moves to the multi-sig model.
+The **two pilot initiative wallets start with a single approving owner**:
+non-custodial in exactly the same way, with one signer, which is what a
+small, individually led initiative can actually operate. An initiative
+moves to multiple signers as it formalizes — single-signer is the same
+non-custodial position, not a weaker one.
 
 **The ramp partner never holds the money on-chain.** The Foundation holds
 its own virtual account at the regulated partner. Fiat settled into that
 account converts to a stablecoin and is paid out to an external Stellar
-address — the partner does not custody Stellar balances, which is precisely
-why the delivery destination is a wallet the Foundation itself owns. This
-on-ramp mechanism is confirmed with the partner in writing (Aug 2026). The
-off-ramp is the documented route in the other direction: from the
-organizer's own wallet, through the licensed partner, into local fiat,
-anywhere the partner settles.
+address: the partner's custody does not currently support Stellar assets,
+which is why converted funds settle directly into the organization's own
+non-custodial wallet. This on-ramp mechanism is confirmed with the partner
+in writing (Aug 2026). The off-ramp is the documented route in the other
+direction: from the organizer's own wallet, through the licensed partner,
+into local fiat, anywhere the partner settles.
 
 ### Stellar work OpenCharities builds itself
 
@@ -125,7 +127,7 @@ The wallet provider supplies key management and raw Ed25519 signing.
   read of the public ledger, never a partner's balance report
   (`src/stellar/payments.ts`).
 - **Reconciliation in our own ledger.** Every donation is reconciled to its
-  on-chain payment in the platform ledger (D2), by matching the ramp
+  on-chain payment in the platform ledger (D3), by matching the ramp
   partner's transfer records against the resulting Stellar payment. The
   correlation lives where it can be audited — our records next to the
   partner's — and the on-chain objects stay plain native payments carrying
@@ -133,10 +135,11 @@ The wallet provider supplies key management and raw Ed25519 signing.
 - **Network selection is configuration.** Testnet and mainnet differ by API
   endpoint, network passphrase (mixed into every transaction hash, so a
   mismatch produces a signature the network rejects) and stablecoin issuer
-  account. All three are configuration. The Foundation leg runs on mainnet
-  from Tranche 1; the initiative leg is validated on the test network in
-  Tranche 2 and cut over to live inside that tranche — an operational step,
-  not a rewrite.
+  account. All three are configuration. The aim is to bring the
+  donation-to-Foundation-wallet leg to mainnet as early as possible inside
+  Tranche 1; the automated platform built in Tranche 2 is proven on the test
+  network, and Tranche 3 runs it in production with real donors — an
+  operational step, not a rewrite.
 - **Public verifiability.** Stellar Expert deep links per confirmed hop on
   the donor status view and the public per-initiative pages.
 
@@ -189,7 +192,8 @@ could not reach at micro-donation scale.
   later — several named signers must approve before a payment leaves,
   enforced by the Stellar account's own signer set and threshold and checked
   in our code before an envelope is submitted. The two pilot initiative
-  wallets are single-signer: the same self-custody, one approving signer.
+  wallets start with a single approving owner: the same non-custodial
+  position, one signer.
 - **No secrets in this repository.** `.env.example` carries placeholders
   only; payment webhooks are verified (HMAC-SHA256, constant-time
   comparison) before any payload is trusted.
@@ -200,61 +204,85 @@ Detail, including the honest caveats:
 
 ## Tranches
 
-Three tranches, each named for what it proves and mapped to one SCF gate:
+Three tranches, one per SCF gate, each named for the gate it clears:
 
 | # | Tranche | What it proves |
 |---|---|---|
-| 1 | **Donations arrive on Stellar** (MVP gate) | The complete flow — fiat donation → stablecoin → the Foundation's own non-custodial Stellar wallet — live on Stellar mainnet. Real donations, each reconciled to its on-chain payment, transaction hashes published, and a shareable donor status URL. |
-| 2 | **Initiatives get their own wallets, and can spend** (testnet gate) | Initiatives create their own self-custodial wallets through the platform, the two pilot initiatives go live and receive disbursements from the Foundation, and money leaves an organizer's own wallet into local fiat through the global off-ramp. The initiative leg is validated on the test network, then cut over to live. |
-| 3 | **The pilot expands** (mainnet gate) | More initiatives join alongside the two pilots: self-serve initiative onboarding with no engineers in the loop, those initiatives funded end to end, and board- and auditor-facing reporting over on-chain funds. |
+| 1 | **MVP** | The full flow demonstrated by hand: fiat donation (PSP) → on-ramp (ramp partner) → stablecoin in the Foundation's own non-custodial Stellar wallet → transfer to an initiative wallet → off-ramp back to fiat. The aim is to bring the donation-to-Foundation-wallet leg to mainnet as early as possible inside this tranche, so real donations start flowing. |
+| 2 | **Testnet** | The manual flows proven in Tranche 1 become an automated, user-facing platform: donation traceability, organization onboarding, disbursement and off-ramp built into the product with a proper interface. |
+| 3 | **Mainnet** | The platform goes live with real donors and real initiatives: two pilot initiatives receive donations, take disbursements, and convert to local fiat, with board- and auditor-facing reporting over on-chain funds. |
 
 ## Deliverables
 
-Eight deliverables across three tranches; 4-month timeline, kickoff (T0)
-1 Sept 2026 upon award approval. Titles, weeks, amounts and measures match
-the SCF Build submission (Aug 2026). Per-deliverable detail:
+Seven deliverables across three tranches, plus a kickoff line on award
+acceptance; 18 weeks end to end, with the closing report in the final
+tranche. Titles, amounts and measures match the SCF Build submission (Aug
+2026). Estimated dates are window-relative, as filed: SCF asks for an
+estimated completion inside each tranche's 90-day window, not a signed
+calendar deadline. Per-deliverable detail:
 [docs/deliverables/](docs/deliverables/).
 
-| Deliverable | Tranche | Week · date | Amount | Measure |
-|---|---|---|---|---|
-| **Kickoff / setup** — environment and production setup, partner contracting and Foundation KYB, project scaffolding | — | on award acceptance | $7,600 | environments provisioned and partner onboarding started, recorded in this repository before D1 |
-| **D1** — Fiat donation rail: checkout → stablecoin in the Foundation's own non-custodial Stellar wallet | 1 — Donations arrive on Stellar | week 3 · 22 Sept 2026 | $7,800 | recorded demo of a live donation arriving as a stablecoin in the Foundation's own wallet on Stellar mainnet; conversion record and the resulting Stellar transaction hash published in this repository's README |
-| **D2** — Stellar transaction layer + donation traceability ledger | 1 — Donations arrive on Stellar | week 6 · 13 Oct 2026 | $7,400 | demo showing a donation's full chain with its Stellar transaction references at a shareable status URL |
-| **D3** — Organizations create their own non-custodial Stellar wallets | 2 — Initiatives get their own wallets | week 9 · 3 Nov 2026 | $9,800 | recorded demo of an initiative's user creating its wallet, signing in with an email code, seeing its on-chain balance; wallet addresses and block-explorer links published in this repository |
-| **D4** — The two pilot initiatives live, receiving real donations | 2 — Initiatives get their own wallets | week 11 · 17 Nov 2026 | $7,600 | video walkthrough with published test-network transaction links, then the first real donation and disbursement for each pilot initiative, each with a published transaction hash and a live public page |
-| **D5** — Global off-ramp: stablecoin out of the organizer's own wallet into local fiat | 2 — Initiatives get their own wallets | week 12 · 24 Nov 2026 | $5,400 | an off-ramp executed and documented end to end from an organizer-owned wallet, including the on-chain leg with an explorer link and the recorded approvals that authorized it: the organizer's own signer approval on the pilot initiative's single-signer wallet, and the multi-sig board approvals on the Foundation's disbursement that funded it |
-| **D6** — Self-serve initiative onboarding: KYB → the initiative creates its own wallet → live donation page, no engineering involvement | 3 — The pilot expands | week 14 · 8 Dec 2026 | $11,400 | a new initiative completes onboarding inside the Foundation without our engineers touching the system; its wallet address and first transaction hash published |
-| **D7** — Pilot expansion: additional initiatives onboarded and funded end to end | 3 — The pilot expands | week 15 · 15 Dec 2026 | $9,200 | transaction hashes for the donation and the disbursement of an initiative onboarded through D6; live public traceability page; where the ramp partner has no off-ramp in that initiative's region, a documented physical cash-out through MoneyGram; a short written record of which initiatives asked for self-custody and why |
-| **D8** — Accountability layer: board- and auditor-facing reporting | 3 — The pilot expands | week 16 · 22 Dec 2026, monitoring to week 18 | $9,800 | exportable statement generated from live on-chain data for the OpenCharities Foundation; 14-day post-launch monitoring report by week 18 (early Jan 2027) |
+| Deliverable | Tranche | Estimated completion | Hours | Amount | Measure |
+|---|---|---|---|---|---|
+| **Kickoff / setup** — environment and production setup, partner contracting and Foundation KYB, project scaffolding | — | on award acceptance | 40 | $4,800 | environments provisioned and partner onboarding started, recorded in this repository before D1 |
+| **D1** — Fiat donation rail live on Stellar: checkout → the Foundation's own virtual account → stablecoin in its own non-custodial Stellar wallet | 1 — MVP | within the first half of this tranche's 90-day window | 38 | $4,300 | a donation arriving as stablecoin in the Foundation's Stellar wallet, with its transaction hash published; conversion record and recorded walkthrough published in this repository |
+| **D2** — Full flow demonstration: donation to off-ramp — a second non-custodial wallet standing in for a pilot initiative receives an on-chain disbursement and off-ramps to local fiat | 1 — MVP | by the end of this tranche's 90-day window | 54 | $5,900 | recorded walkthrough of the full chain — donation, Foundation wallet arrival, on-chain disbursement to the initiative wallet, off-ramp to fiat — with all Stellar transaction hashes and ramp-partner transfer records published in this repository |
+| **D3** — Donation traceability: each donation reconciled to its on-chain payment, with a donor-facing status view | 2 — Testnet | within the first half of this tranche's 90-day window | 34 | $3,500 | demo showing a donation's full chain with its Stellar transaction references, accessible at a shareable status URL |
+| **D4** — Organization onboarding: KYB → the organization creates its own non-custodial wallet with its own keys and signers → live donation page | 2 — Testnet | around the midpoint of this tranche's 90-day window | 39 | $4,100 | recorded demo of an organization completing onboarding, creating its wallet, signing in and viewing its balance; wallet addresses and block-explorer links published in this repository |
+| **D5** — Integrated disbursement and off-ramp flow: dashboard-triggered, signer-approved, one flow for every currency and region the ramp partner supports | 2 — Testnet | by the end of this tranche's 90-day window | 68 | $7,400 | an end-to-end disbursement and off-ramp executed and documented from an organization-owned wallet, including the on-chain leg with an explorer link and the signer approvals that authorized it |
+| **D6** — Two pilot initiatives live, receiving and spending real donations | 3 — Mainnet | within the first two-thirds of this tranche's 90-day window | 96 | $10,400 | first real donation and disbursement for each initiative, with published transaction hashes and live public traceability pages; video walkthrough of the complete flow |
+| **D7** — Accountability layer: board and auditor reporting — period statements, balances and disbursement history over on-chain funds | 3 — Mainnet | by the end of this tranche's 90-day window | 87 | $9,600 | exportable statement generated from live on-chain data for the OpenCharities Foundation; post-launch monitoring report delivered as a closing artifact |
 
-**Budget.** $76,000 in XLM: $7,600 kickoff and setup on award acceptance ·
-Tranche 1 $15,200 · Tranche 2 $22,800 · Tranche 3 $30,400. Tranche 3
-carries the largest share because self-serve onboarding and the
-accountability layer are the heaviest engineering in the plan — they are
-what turns two hand-run pilots into a path further initiatives can follow
-without us in the loop.
+**Budget.** $50,000 in XLM: $4,800 kickoff and setup on award acceptance ·
+Tranche 1 $10,200 · Tranche 2 $15,000 · Tranche 3 $20,000. Tranche 3
+carries the largest share because production go-live and the accountability
+layer are the heaviest engineering in the plan — they are what turns a
+demonstrated flow into two initiatives actually receiving and spending real
+money, with reporting an auditor will accept.
 
-Tranche gates: Tranche 1 is the SCF MVP gate — real donations landing on
-Stellar mainnet in the Foundation's own wallet by week 6 (13 Oct 2026);
-Tranche 2 is the testnet gate, complete by week 12 (24 Nov 2026), where the
-initiative leg is validated on the test network and then cut over to live
-inside the tranche; Tranche 3 is the mainnet gate at week 16 (22 Dec 2026),
-with the monitoring report in week 18. "MVP / testnet / mainnet" are SCF's
-tranche labels, not a description of which network we run on: the donation
-leg is on Stellar mainnet from Tranche 1. Week offsets from T0 are the
-commitment; calendar dates assume the 1 Sept kickoff.
+**Effort.** 456 hours across seven roles over the 18 weeks — roughly 0.6 FTE
+of engineering — at a blended $110/hour. Every amount above is role rate ×
+role hours, not a lump sum:
+
+| Role | Rate | Hours | Cost |
+|---|---|---|---|
+| Backend / Stellar engineer | $125/h | 118 | $14,750 |
+| Platform engineer | $100/h | 125 | $12,500 |
+| Agentic-development consultant | $150/h | 52 | $7,800 |
+| QA engineer | $90/h | 55 | $4,950 |
+| Product designer, UX | $80/h | 45 | $3,600 |
+| Penetration tester | $125/h | 26 | $3,250 |
+| Project lead | $90/h | 35 | $3,150 |
+| **Total** | | **456** | **$50,000** |
+
+By tranche: 40 h kickoff · Tranche 1 92 h · Tranche 2 141 h · Tranche 3
+183 h. QA, security testing and design are 126 of the 456 — just under 30%
+of the effort, 83% of it in Tranches 2 and 3. Tranche 1 already carries a
+share of it because that tranche runs a live off-ramp converting real money,
+which is not something to defer.
+
+Tranche gates: Tranche 1 is the SCF MVP gate — the whole donor-to-off-ramp
+flow demonstrated end to end, with the donation-to-Foundation-wallet leg
+brought to Stellar mainnet as early inside the tranche as we can manage, so
+real donations start flowing. Tranche 2 is the testnet gate, where those
+hand-run flows become an automated, user-facing product proven on the test
+network. Tranche 3 is the mainnet gate, where the platform runs in
+production with real donors and the two pilot initiatives; the target is to
+complete it by the end of 2026. "MVP / testnet / mainnet" are SCF's tranche
+labels, not a description of which network we run on — the donation leg aims
+at Stellar mainnet from Tranche 1.
 
 One boundary worth stating explicitly, because the deliverable titles can
 read the other way: the Foundation's own non-custodial wallet exists from D1
-and is receiving live donations on Stellar mainnet from Tranche 1 (week 6).
-**D3 hardens and productises the custody layer** around it — the signing
-configuration, the email-code sign-in UI in OpenCharities' white-label
-interface, and wallet provisioning for initiative organizers — rather than
-creating the Foundation's wallet for the first time.
+and receives donations from Tranche 1. **D4 productises the onboarding and
+custody layer** around it — KYB, the email-code sign-in UI in OpenCharities'
+white-label interface, and initiative organizers creating their own wallets
+with their own keys and signers — rather than creating the Foundation's
+wallet for the first time.
 
 Opening the platform to more **foundations** is not part of this Build. It
-is the subject of a following grant round; Tranche 3 expands the pilot with
-more **initiatives** inside the OpenCharities Foundation.
+is the subject of a following grant round; Tranche 3 takes the two pilot
+**initiatives** inside the OpenCharities Foundation into production.
 
 ## Evidence
 
@@ -271,7 +299,7 @@ documented in [docs/evidence/README.md](docs/evidence/README.md).
 
 Stated plainly so reviewers can hold us to it:
 
-- **Wallets — embedded self-custodial Stellar wallets** (e.g. Privy, on the
+- **Wallets — embedded non-custodial Stellar wallets** (e.g. Privy, on the
   SCF Integration List): organizations create and own them; OpenCharities
   holds no key.
 - **Payment service provider** (e.g. Stripe): ordinary fiat checkout,
@@ -282,10 +310,11 @@ Stated plainly so reviewers can hold us to it:
   partner in writing (Aug 2026). The off-ramp is the documented route in the
   other direction, global and licensed through the partner, and is not
   confirmed in writing yet.
-- **Physical cash corridor** (e.g. MoneyGram): the complement to the ramp
-  partner in regions where the partner has no off-ramp and an organizer
-  needs cash. In scope in D7 and contingent on the region — the Namibia
-  pilot initiative is the live case.
+- **Physical cash corridor** (e.g. MoneyGram): the optional complement to
+  the ramp partner in Tranche 3, in regions where the partner has no
+  off-ramp and an organizer needs cash. Contingent on the region — the
+  Namibia pilot initiative is the live case — and carrying no budget line
+  and no deliverable of its own.
 - **Not yet signed.** Commercial terms are not signed with any partner, and
   Foundation KYB is not completed with any partner — which is why partner
   contracting and KYB sit in the kickoff work before D1 rather than being

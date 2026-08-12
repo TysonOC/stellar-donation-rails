@@ -2,20 +2,22 @@
  * Bridge API client — typed request/response layer for the two calls the
  * on-ramp needs first: create a virtual account, read a transfer's status.
  *
- * Bridge's role is deliberately narrow: the two FIAT EDGES only. Custody is
- * NOT Bridge — Bridge cannot custody Stellar wallets; custody is embedded
- * self-custodial wallets created and owned by the organizations themselves
- * (src/privy/). Bridge does not hold Stellar balances: it converts and pays
- * out to an external Stellar address, which is exactly why an
- * organization-owned wallet is the delivery target. The on-ramp mechanism is
- * confirmed with Bridge in writing (Aug 2026).
+ * Bridge's role is deliberately narrow: the two FIAT EDGES only, on- and
+ * off-ramp, under its dual MiCAR CASP + EMI licences. Custody is NOT Bridge:
+ * Bridge custody does not currently support Stellar assets, which is why
+ * converted funds settle directly into the organization's own non-custodial
+ * wallet, created and owned by the organization itself (src/privy/). Bridge
+ * converts and pays out to an external Stellar address it does not control.
+ * Both points are confirmed with Bridge in writing (Aug 2026), as is the
+ * on-ramp mechanism.
  *
  * Grows into: Deliverable 1 (on-ramp: the organization's own virtual account
  * receives settled fiat and auto-converts to a stablecoin delivered to its
- * own non-custodial Stellar wallet) and Deliverable 5 (off-ramp: stablecoin
- * out of the organizer's own wallet into local fiat through the licensed ramp
- * partner — global, not tied to one currency or region, and not confirmed in
- * writing yet).
+ * own non-custodial Stellar wallet), Deliverable 2 (the manual end-to-end
+ * demonstration, including a hand-run off-ramp back to fiat) and Deliverable
+ * 5 (the integrated disbursement and off-ramp flow: stablecoin out of the
+ * organizer's own wallet into local fiat — one flow for every currency and
+ * region Bridge supports, and not confirmed in writing yet).
  *
  * Design constraints, stated so reviewers can hold us to them:
  * - Plain `fetch`, injected — tests run offline against fixture JSON and can
@@ -90,8 +92,8 @@ export interface BridgeClientConfig {
   /** From BRIDGE_API_KEY. Never hardcoded, never logged. */
   apiKey: string;
   /** Defaults to the Bridge sandbox for local development. The production
-   *  URL is configured explicitly and is in use from D1, where donations
-   *  land on Stellar mainnet. */
+   *  URL is configured explicitly and is in use from D1, whose aim is to have
+   *  donations landing on Stellar mainnet as early as possible in tranche 1. */
   baseUrl?: string;
   /** Injected transport; defaults to global fetch. Tests pass a mock. */
   fetchImpl?: typeof fetch;

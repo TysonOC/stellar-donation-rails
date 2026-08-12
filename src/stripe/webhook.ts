@@ -1,9 +1,9 @@
 /**
  * Stripe webhook intake — signature verification + event parsing.
  *
- * Grows into: Deliverable 1 (fiat donation rail: checkout → stablecoin on
- * Stellar, delivered into the Foundation's own non-custodial Stellar wallet).
- * This stub is the webhook edge of that deliverable:
+ * Grows into: Deliverable 1 (fiat donation rail live on Stellar: checkout →
+ * stablecoin, delivered into the Foundation's own non-custodial Stellar
+ * wallet). This stub is the webhook edge of that deliverable:
  * it verifies Stripe's `Stripe-Signature` header and turns a
  * `checkout.session.completed` payload into a typed `DonationEvent`.
  *
@@ -17,9 +17,9 @@ export interface DonationEvent {
   /** Our donation identifier, carried in checkout-session metadata. */
   donationId: string;
   stripeSessionId: string;
-  /** Amount in the currency's minor unit (eurocents), as Stripe reports it. */
+  /** Amount in the currency's minor unit, as Stripe reports it. */
   amountMinor: number;
-  /** ISO 4217 lowercase currency code as Stripe reports it, e.g. "eur". */
+  /** ISO 4217 lowercase currency code as Stripe reports it, any currency. */
   currency: string;
   /** ISO-8601 timestamp derived from the Stripe event's `created` field. */
   occurredAt: string;

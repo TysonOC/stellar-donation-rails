@@ -1,10 +1,10 @@
 /**
  * Settled-payment reader — our own read of the public Stellar ledger.
  *
- * Grows into: Deliverable 2 (Stellar transaction layer + donation
- * traceability ledger: these records are the ledger's on-chain input) and
- * Deliverable 4 (public per-initiative pages: the same records rendered
- * publicly with explorer links).
+ * Grows into: Deliverable 3 (donation traceability: these records are the
+ * ledger's on-chain input) and Deliverable 6 (public per-initiative
+ * traceability pages: the same records rendered publicly with explorer
+ * links).
  *
  * Role in the architecture: reading settled payments back off the network is
  * how OpenCharities confirms money movement, deliberately independent of any
@@ -13,12 +13,13 @@
  * and submit ourselves, so what this module reads is public-ledger truth.
  *
  * Reconciliation is NOT done on-chain. Payments carry no OpenCharities
- * reference of any kind. Every donation is reconciled to its on-chain payment
- * in the platform ledger (Deliverable 2), by matching the ramp partner's
- * transfer records (amount, currency, timing, transfer id, and the
- * destination transaction hash it reports) against the payment observed here.
- * That keeps the on-chain objects plain native payments and keeps the
- * correlation where it can be audited: our records, next to the partner's.
+ * reference of any kind, and there is no memo convention anywhere in this
+ * design. Every donation is reconciled to its on-chain payment in the
+ * platform ledger (Deliverable 3), by matching the ramp partner's transfer
+ * records (amount, currency, timing, transfer id, and the destination
+ * transaction hash it reports) against the payment observed here. That keeps
+ * the on-chain objects plain native payments and keeps the correlation where
+ * it can be audited: our records, next to the partner's.
  *
  * Implementation note: the network read is a Horizon payments stream via
  * @stellar/stellar-sdk. That is a transport choice, not an architectural one
@@ -159,7 +160,7 @@ export function createStreamHandlers(config: PaymentReaderConfig): {
 /**
  * Streams payments for one account and emits `SettledPayment`s. Durable
  * cursor persistence — resuming from the last processed paging token after a
- * restart rather than replaying or skipping — lands with D2.
+ * restart rather than replaying or skipping — lands with D3.
  */
 export function createPaymentReader(
   config: PaymentReaderConfig,

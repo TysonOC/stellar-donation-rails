@@ -1,20 +1,19 @@
 /**
  * Privy custody layer — typed interfaces for the organization-owned
- * self-custodial Stellar wallets that are this architecture's custody path.
+ * non-custodial Stellar wallets that are this architecture's custody path.
  *
  * Grows into: Deliverable 1 (the Foundation creates its own wallet, the
- * on-ramp delivery target) and Deliverable 3 (organizations create their own
- * wallets: KYB onboarding → wallet created by the organization in the
- * white-label UI → email-code sign-in → trustline signed by the owner →
- * signer set). The signing glue also serves every later deliverable that
- * moves money (D4, D5, D7).
+ * on-ramp delivery target) and Deliverable 4 (organization onboarding: KYB →
+ * wallet created by the organization in the white-label UI → email-code
+ * sign-in → trustline signed by the owner → signer set). The signing glue
+ * also serves every later deliverable that moves money (D2, D5, D6).
  *
  * Why interfaces plus pure helpers, no implementation: Privy supports Stellar
  * at its "Tier 2" — address derivation and raw Ed25519 signing over a hash the
  * caller supplies. There is no Privy transaction API to stub against, and
  * faking the signing path would misstate what exists. These interfaces pin
  * down the contract the implementation must satisfy; the implementation lands
- * with D1/D3 and is exercised against Privy's real API, never a mock of our
+ * with D1/D4 and is exercised against Privy's real API, never a mock of our
  * own invention. The helpers below are the parts that are pure logic — hash
  * validation and signer-weight arithmetic — so they are implemented and
  * tested here.
@@ -24,7 +23,8 @@
  *   creates a wallet OpenCharities controls and later hands over. Wallet
  *   creation takes the owner's live session as an argument: the wallet does
  *   not exist until its owner is present, and the owner is the owner from the
- *   first moment.
+ *   first moment. Key material is generated inside Privy's TEE; OpenCharities
+ *   never holds it.
  * - OC HOLDS NO SIGNER KEY. Producing a signature requires a live,
  *   authenticated session belonging to a signer (email code). There is no
  *   interface here through which OC's server alone can produce a signature,
@@ -33,10 +33,10 @@
  *   Organization wallets — the OpenCharities Foundation now, other
  *   foundations and organizations as they onboard — are multi-sig: several
  *   named signers must approve before a payment leaves, the way a
- *   two-signature bank mandate works. The two pilot initiative wallets are
- *   single-signer: self-custodial in exactly the same way, with one approving
- *   signer. An initiative that later onboards as an organization moves to the
- *   organization model, which is a signer-set change on its own account.
+ *   two-signature bank mandate works. The two pilot initiative wallets start
+ *   single-signer: non-custodial in exactly the same way, with one approving
+ *   signer. An initiative that later formalizes moves to the organization
+ *   model, which is a signer-set change on its own account.
  *   Stellar enforces either arrangement natively through the account's signer
  *   set and thresholds; this module models the signer set and the weight
  *   arithmetic that decides whether the signatures collected so far are
@@ -62,16 +62,16 @@ export type PrivyError =
   | { kind: "config"; message: string };
 
 /**
- * Which signer arrangement a wallet runs. Self-custody is identical either
- * way — the owner creates the wallet and holds its keys; only the number of
- * approvals a payment needs differs.
+ * Which signer arrangement a wallet runs. The non-custodial position is
+ * identical either way — the owner creates the wallet and holds its keys;
+ * only the number of approvals a payment needs differs.
  *
  * - `organization` — the OpenCharities Foundation, and other foundations and
  *   organizations as they onboard. Multi-sig: several named signers approve
  *   before money leaves, enforced by the account's own threshold.
- * - `pilot_initiative` — the two pilot initiative wallets. A single approving
- *   signer, which is what a small initiative can actually operate. An
- *   initiative that later onboards as an organization moves to the
+ * - `pilot_initiative` — the two pilot initiative wallets, which start with a
+ *   single approving signer, that being what an individually led initiative
+ *   can actually operate. An initiative that later formalizes moves to the
  *   `organization` model via a signer-set change on its own account.
  */
 export type WalletSignerModel = "organization" | "pilot_initiative";
@@ -139,7 +139,7 @@ export interface CreateWalletParams {
 }
 
 /**
- * Wallet creation — the organization-onboarding side of D1/D3. Note what is
+ * Wallet creation — the organization-onboarding side of D1/D4. Note what is
  * absent: there is no server-only creation call, because a wallet OC created
  * on its own would be a wallet OC controlled.
  */
@@ -248,7 +248,7 @@ export function validateSignerPolicy(
  * Validates a multi-sig signer set — the organization-wallet rule.
  * `single_signer_sufficient` is a genuine failure here: an organization
  * wallet on which one person can move money on their own is not the multi-sig
- * arrangement this architecture promises. Pilot initiative wallets are
+ * arrangement this architecture promises. Pilot initiative wallets start
  * single-signer by design and are validated through `validateSignerPolicy`.
  */
 export function validateMultisigPolicy(
@@ -370,9 +370,9 @@ export interface MultisigConfiguration {
 }
 
 /**
- * Balance read — what an organization sees as "€12,500 available". Read from
- * the public ledger, not from any partner's ledger; typed here because the
- * custody UI consumes it alongside the calls above.
+ * Balance read — what an organization sees as "12,500 available" in its own
+ * currency. Read from the public ledger, not from any partner's ledger; typed
+ * here because the custody UI consumes it alongside the calls above.
  */
 export interface WalletBalanceReader {
   /**

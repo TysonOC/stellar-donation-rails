@@ -26,7 +26,7 @@ const TWO_OF_THREE: MultisigPolicy = {
   ],
 };
 
-/** A pilot initiative wallet: self-custodial, one approving signer. */
+/** A pilot initiative wallet: non-custodial, one approving signer. */
 const SINGLE_SIGNER: MultisigPolicy = {
   threshold: 1,
   signers: [{ label: "Organizer", stellarAddress: CHAIR, weight: 1 }],
