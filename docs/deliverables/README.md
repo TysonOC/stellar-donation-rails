@@ -19,24 +19,24 @@ possible.
 
 | Tranche | Deliverables | Amount | Effort | What it proves |
 |---|---|---|---|---|
-| 1 — **MVP** | D1, D2 | $10,200 | 92 h | The full flow demonstrated end to end: fiat donation (Stripe) → on-ramp (Bridge) → stablecoin in the Foundation's own non-custodial Privy wallet on Stellar → on-chain transfer to an initiative wallet → off-ramp back to fiat (Bridge). Hand-run, recorded, every hash published. The aim is to bring the donation-to-Foundation-wallet leg to mainnet as early as possible within this tranche, so real donations start flowing. |
-| 2 — **Testnet** | D3, D4, D5 | $15,000 | 141 h | The manual flows proven in tranche 1 become an automated, user-facing platform: donation traceability, organization onboarding, and dashboard-triggered disbursement and off-ramp with signer approvals, all built into the product with a proper interface. |
-| 3 — **Mainnet** | D6, D7 | $20,000 | 183 h | The platform live with real donors and real initiatives: two pilot initiatives receive donations, take disbursements, and convert to local fiat — plus the board- and auditor-facing reporting over on-chain funds. Target: complete by end of 2026. |
+| 1 — **MVP** | D1, D2 | $14,200 | 127 h | The full flow demonstrated end to end: fiat donation (Stripe) → on-ramp (Bridge) → stablecoin in the Foundation's own non-custodial Privy wallet on Stellar → on-chain transfer to an initiative wallet → off-ramp back to fiat (Bridge). Hand-run, recorded, every hash published. The aim is to bring the donation-to-Foundation-wallet leg to mainnet as early as possible within this tranche, so real donations start flowing. |
+| 2 — **Testnet** | D3, D4, D5 | $18,000 | 170 h | The manual flows proven in tranche 1 become an automated, user-facing platform: donation traceability, organization onboarding, and dashboard-triggered disbursement and off-ramp with signer approvals, all built into the product with a proper interface. |
+| 3 — **Mainnet** | D6, D7 | $23,000 | 211 h | The platform live with real donors and real initiatives: two pilot initiatives receive donations, take disbursements, and convert to local fiat — plus the board- and auditor-facing reporting over on-chain funds. Target: complete by end of 2026. |
 
 | Deliverable | Estimated | Amount | Effort |
 |---|---|---|---|
 | Kickoff / setup — environments, partner contracting, Foundation KYB, scaffolding | on award acceptance | $4,800 | 40 h |
-| [D1](D1.md) — Fiat donation rail live on Stellar | first half of tranche 1's 90-day window | $4,300 | 38 h |
-| [D2](D2.md) — Full flow demonstration: donation to off-ramp | end of tranche 1's 90-day window | $5,900 | 54 h |
-| [D3](D3.md) — Donation traceability | first half of tranche 2's 90-day window | $3,500 | 34 h |
-| [D4](D4.md) — Organization onboarding | midpoint of tranche 2's 90-day window | $4,100 | 39 h |
-| [D5](D5.md) — Integrated disbursement and off-ramp flow | end of tranche 2's 90-day window | $7,400 | 68 h |
-| [D6](D6.md) — Two pilot initiatives live, receiving and spending real donations | first two-thirds of tranche 3's 90-day window | $10,400 | 96 h |
-| [D7](D7.md) — Accountability layer: board and auditor reporting | end of tranche 3's 90-day window | $9,600 | 87 h |
+| [D1](D1.md) — Fiat donation rail live on Stellar | first half of tranche 1's 90-day window | $5,900 | 52 h |
+| [D2](D2.md) — Full flow demonstration: donation to off-ramp | end of tranche 1's 90-day window | $8,300 | 75 h |
+| [D3](D3.md) — Donation traceability | first half of tranche 2's 90-day window | $4,200 | 41 h |
+| [D4](D4.md) — Organization onboarding | midpoint of tranche 2's 90-day window | $4,900 | 47 h |
+| [D5](D5.md) — Integrated disbursement and off-ramp flow | end of tranche 2's 90-day window | $8,900 | 82 h |
+| [D6](D6.md) — Two pilot initiatives live, receiving and spending real donations | first two-thirds of tranche 3's 90-day window | $11,900 | 110 h |
+| [D7](D7.md) — Accountability layer: board and auditor reporting | end of tranche 3's 90-day window | $11,100 | 101 h |
 
-Total: **$50,000 in XLM**, **456 hours**, seven people, blended rate $110/h —
-roughly 0.6 FTE of engineering across 18 weeks. QA, security testing and
-design account for 126 h, just under 30% of the effort, with 83% of that in
+Total: **$60,000 in XLM**, **548 hours**, seven people, blended rate $109/h —
+roughly 0.75 FTE of engineering across 18 weeks. QA, security testing and
+design account for 152 h, just under 30% of the effort, with 80% of that in
 tranches 2 and 3.
 
 Each deliverable file carries its own role-by-role effort split, so the cost

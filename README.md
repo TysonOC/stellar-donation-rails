@@ -225,39 +225,39 @@ calendar deadline. Per-deliverable detail:
 | Deliverable | Tranche | Estimated completion | Hours | Amount | Measure |
 |---|---|---|---|---|---|
 | **Kickoff / setup** — environment and production setup, partner contracting and Foundation KYB, project scaffolding | — | on award acceptance | 40 | $4,800 | environments provisioned and partner onboarding started, recorded in this repository before D1 |
-| **D1** — Fiat donation rail live on Stellar: checkout → the Foundation's own virtual account → stablecoin in its own non-custodial Stellar wallet | 1 — MVP | within the first half of this tranche's 90-day window | 38 | $4,300 | a donation arriving as stablecoin in the Foundation's Stellar wallet, with its transaction hash published; conversion record and recorded walkthrough published in this repository |
-| **D2** — Full flow demonstration: donation to off-ramp — a second non-custodial wallet standing in for a pilot initiative receives an on-chain disbursement and off-ramps to local fiat | 1 — MVP | by the end of this tranche's 90-day window | 54 | $5,900 | recorded walkthrough of the full chain — donation, Foundation wallet arrival, on-chain disbursement to the initiative wallet, off-ramp to fiat — with all Stellar transaction hashes and ramp-partner transfer records published in this repository |
-| **D3** — Donation traceability: each donation reconciled to its on-chain payment, with a donor-facing status view | 2 — Testnet | within the first half of this tranche's 90-day window | 34 | $3,500 | demo showing a donation's full chain with its Stellar transaction references, accessible at a shareable status URL |
-| **D4** — Organization onboarding: KYB → the organization creates its own non-custodial wallet with its own keys and signers → live donation page | 2 — Testnet | around the midpoint of this tranche's 90-day window | 39 | $4,100 | recorded demo of an organization completing onboarding, creating its wallet, signing in and viewing its balance; wallet addresses and block-explorer links published in this repository |
-| **D5** — Integrated disbursement and off-ramp flow: dashboard-triggered, signer-approved, one flow for every currency and region the ramp partner supports | 2 — Testnet | by the end of this tranche's 90-day window | 68 | $7,400 | an end-to-end disbursement and off-ramp executed and documented from an organization-owned wallet, including the on-chain leg with an explorer link and the signer approvals that authorized it |
-| **D6** — Two pilot initiatives live, receiving and spending real donations | 3 — Mainnet | within the first two-thirds of this tranche's 90-day window | 96 | $10,400 | first real donation and disbursement for each initiative, with published transaction hashes and live public traceability pages; video walkthrough of the complete flow |
-| **D7** — Accountability layer: board and auditor reporting — period statements, balances and disbursement history over on-chain funds | 3 — Mainnet | by the end of this tranche's 90-day window | 87 | $9,600 | exportable statement generated from live on-chain data for the OpenCharities Foundation; post-launch monitoring report delivered as a closing artifact |
+| **D1** — Fiat donation rail live on Stellar: checkout → the Foundation's own virtual account → stablecoin in its own non-custodial Stellar wallet | 1 — MVP | within the first half of this tranche's 90-day window | 52 | $5,900 | a donation arriving as stablecoin in the Foundation's Stellar wallet, with its transaction hash published; conversion record and recorded walkthrough published in this repository |
+| **D2** — Full flow demonstration: donation to off-ramp — a second non-custodial wallet standing in for a pilot initiative receives an on-chain disbursement and off-ramps to local fiat | 1 — MVP | by the end of this tranche's 90-day window | 75 | $8,300 | recorded walkthrough of the full chain — donation, Foundation wallet arrival, on-chain disbursement to the initiative wallet, off-ramp to fiat — with all Stellar transaction hashes and ramp-partner transfer records published in this repository |
+| **D3** — Donation traceability: each donation reconciled to its on-chain payment, with a donor-facing status view | 2 — Testnet | within the first half of this tranche's 90-day window | 41 | $4,200 | demo showing a donation's full chain with its Stellar transaction references, accessible at a shareable status URL |
+| **D4** — Organization onboarding: KYB → the organization creates its own non-custodial wallet with its own keys and signers → live donation page | 2 — Testnet | around the midpoint of this tranche's 90-day window | 47 | $4,900 | recorded demo of an organization completing onboarding, creating its wallet, signing in and viewing its balance; wallet addresses and block-explorer links published in this repository |
+| **D5** — Integrated disbursement and off-ramp flow: dashboard-triggered, signer-approved, one flow for every currency and region the ramp partner supports | 2 — Testnet | by the end of this tranche's 90-day window | 82 | $8,900 | an end-to-end disbursement and off-ramp executed and documented from an organization-owned wallet, including the on-chain leg with an explorer link and the signer approvals that authorized it |
+| **D6** — Two pilot initiatives live, receiving and spending real donations | 3 — Mainnet | within the first two-thirds of this tranche's 90-day window | 110 | $11,900 | first real donation and disbursement for each initiative, with published transaction hashes and live public traceability pages; video walkthrough of the complete flow |
+| **D7** — Accountability layer: board and auditor reporting — period statements, balances and disbursement history over on-chain funds | 3 — Mainnet | by the end of this tranche's 90-day window | 101 | $11,100 | exportable statement generated from live on-chain data for the OpenCharities Foundation; post-launch monitoring report delivered as a closing artifact |
 
-**Budget.** $50,000 in XLM: $4,800 kickoff and setup on award acceptance ·
-Tranche 1 $10,200 · Tranche 2 $15,000 · Tranche 3 $20,000. Tranche 3
+**Budget.** $60,000 in XLM: $4,800 kickoff and setup on award acceptance ·
+Tranche 1 $14,200 · Tranche 2 $18,000 · Tranche 3 $23,000. Tranche 3
 carries the largest share because production go-live and the accountability
 layer are the heaviest engineering in the plan — they are what turns a
 demonstrated flow into two initiatives actually receiving and spending real
 money, with reporting an auditor will accept.
 
-**Effort.** 456 hours across seven roles over the 18 weeks — roughly 0.6 FTE
-of engineering — at a blended $110/hour. Every amount above is role rate ×
+**Effort.** 548 hours across seven roles over the 18 weeks — roughly 0.75 FTE
+of engineering — at a blended $109/hour. Every amount above is role rate ×
 role hours, not a lump sum:
 
 | Role | Rate | Hours | Cost |
 |---|---|---|---|
-| Backend / Stellar engineer | $125/h | 118 | $14,750 |
-| Platform engineer | $100/h | 125 | $12,500 |
-| Agentic-development consultant | $150/h | 52 | $7,800 |
-| QA engineer | $90/h | 55 | $4,950 |
-| Product designer, UX | $80/h | 45 | $3,600 |
-| Penetration tester | $125/h | 26 | $3,250 |
-| Project lead | $90/h | 35 | $3,150 |
-| **Total** | | **456** | **$50,000** |
+| Backend / Stellar engineer | $125/h | 144 | $18,000 |
+| Platform engineer | $100/h | 153 | $15,300 |
+| Agentic-development consultant | $150/h | 60 | $9,000 |
+| QA engineer | $90/h | 68 | $6,120 |
+| Product designer, UX | $80/h | 54 | $4,320 |
+| Penetration tester | $125/h | 30 | $3,750 |
+| Project lead | $90/h | 39 | $3,510 |
+| **Total** | | **548** | **$60,000** |
 
-By tranche: 40 h kickoff · Tranche 1 92 h · Tranche 2 141 h · Tranche 3
-183 h. QA, security testing and design are 126 of the 456 — just under 30%
-of the effort, 83% of it in Tranches 2 and 3. Tranche 1 already carries a
+By tranche: 40 h kickoff · Tranche 1 127 h · Tranche 2 170 h · Tranche 3
+211 h. QA, security testing and design are 152 of the 548 — just under 30%
+of the effort, 80% of it in Tranches 2 and 3. Tranche 1 already carries a
 share of it because that tranche runs a live off-ramp converting real money,
 which is not something to defer.
 
